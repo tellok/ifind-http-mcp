@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib import request, error
 CATALOG = json.loads(Path(__file__).with_name("catalog.json").read_text())
 ROUTES = CATALOG["routes"]
+VERSION = Path(__file__).with_name("VERSION").read_text().strip()
 BASE = "https://quantapi.51ifind.com/api/v1/"
 SEP = "ifind_"
 MAX_BODY = 32 * 1024 * 1024
@@ -162,7 +163,7 @@ def dispatch(client,m,p):
     if m=="initialize":
         requested=p.get("protocolVersion")
         return {"protocolVersion":requested if requested in PROTO else "2025-11-25",
-          "capabilities":{"tools":{}},"serverInfo":{"name":"ifind-http-mcp","version":"0.1.0"},
+          "capabilities":{"tools":{}},"serverInfo":{"name":"ifind-http-mcp","version":VERSION},
           "instructions":"iFinD 官方 HTTP API。使用对应 ifind_* 工具，body 按供应商字段传参。组合写入和强制令牌换发须取得用户明确确认。"}
     if m=="tools/list": return {"tools":TOOLS}
     if m=="ping": return {}

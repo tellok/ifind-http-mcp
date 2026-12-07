@@ -1,0 +1,93 @@
+name: Publish iFinD HTTP MCP
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ifind-http-release
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Test, build, and push validated image by digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          version=$(cat VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF" == "refs/tags/v$version" ]]
+          python3 -m unittest -v test_server
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          docker buildx build --platform "linux/$ARCH" --build-arg "VERSION=$version" \
+            --provenance=false --sbom=false \
+            --output "type=image,name=$image,push-by-digest=true,name-canonical=true,push=true" \
+            --metadata-file /tmp/metadata.json .
+          jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' /tmp/metadata.json > "/tmp/digest-$ARCH"
+          ref="$image@$(cat "/tmp/digest-$ARCH")"
+          docker pull "$ref"
+          python3 scripts/smoke_image.py "$ref"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.arch }}
+          path: /tmp/digest-${{ matrix.arch }}
+          if-no-files-found: error
+          overwrite: true
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          path: /tmp/digests
+          merge-multiple: true
+      - name: Publish manifest, release, and pinned catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$(cat VERSION)"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          amd=$(cat /tmp/digests/digest-amd64)
+          arm=$(cat /tmp/digests/digest-arm64)
+          tags=(-t "$image:$tag")
+          latest=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          is_latest=false
+          if [[ -z "$latest" || "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" == "$tag" ]]; then
+            tags+=(-t "$image:latest")
+            is_latest=true
+          fi
+          docker buildx imagetools create "${tags[@]}" "$image@$amd" "$image@$arm"
+          docker buildx imagetools inspect --raw "$image:$tag" | jq -e '[.manifests[].platform | "\(.os)/\(.architecture)"] | sort == ["linux/amd64","linux/arm64"]'
+          sed "s|$image:latest|$image:$tag|" catalog/ifind-http.yaml >/tmp/ifind-http.yaml
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --verify-tag --title "iFinD HTTP MCP $tag" \
+              --notes-file CHANGELOG.md --latest="$is_latest"
+          fi
+          gh release upload "$tag" /tmp/ifind-http.yaml --clobber

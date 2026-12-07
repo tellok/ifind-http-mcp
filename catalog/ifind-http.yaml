@@ -1,0 +1,14 @@
+version: 2
+name: ifind-http
+displayName: iFinD HTTP MCP
+registry:
+  ifind-http:
+    name: ifind-http
+    title: iFinD HTTP MCP
+    type: server
+    description: Unofficial stdio adapter for the official iFinD HTTP API.
+    image: ghcr.io/tellok/ifind-http-mcp:latest
+    secrets:
+      - name: ifind-http.IFIND_REFRESH_TOKEN
+        env: IFIND_REFRESH_TOKEN
+        example: Your iFinD HTTP API refresh token

@@ -14,3 +14,15 @@
 - [HTTP 示例](https://quantapi.51ifind.com/gwstatic/static/ds_web/quantapi-web/example.html)
 
 测试：`python3 -m unittest -v test_server`。
+
+## 镜像、版本和发布
+
+`ghcr.io/tellok/ifind-http-mcp:latest` 是 GitHub Actions 构建的 Linux AMD64 / ARM64 镜像。可固定到对应 GitHub Release 的版本标签；Release 附带指向该版本的 Docker MCP Gateway catalog。容器只需要运行时注入 `IFIND_REFRESH_TOKEN`，不需要有 MacBook 的凭证文件。
+
+```sh
+docker run --rm -i -e IFIND_REFRESH_TOKEN ghcr.io/tellok/ifind-http-mcp:latest
+```
+
+iFinD 是托管 HTTP API，不是有可打包上游版本的 CLI。版本以仓库的 `VERSION` 为准；更新版本和变更日志后推送匹配的 `vX.Y.Z` 标签即可发布。不编造 iFinD 版本。已发布的版本可以从同一标签重新运行，同名 Release 附件覆盖，不生成额外后缀。
+
+Actions 每日核对官方 HTTP 文档的接口清单；发现差异会让检查报错供维护者复核，不会用未经验证的接口自动发版。

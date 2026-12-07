@@ -1,0 +1,18 @@
+name: Test adapter
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v test_server
+      - run: |
+          docker build --build-arg "VERSION=$(cat VERSION)" -t ifind-http-mcp:test .
+          python3 scripts/smoke_image.py ifind-http-mcp:test
