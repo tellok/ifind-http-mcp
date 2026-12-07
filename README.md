@@ -4,11 +4,11 @@
 
 - 19 个不同的 HTTP 路径；交易日查询和日期偏移共用 get_trade_dates，PMS 的 11 个功能共用 portfolio_manage（含文件导入）。组合操作仅作用于 iFinD PMS 台账，不对接券商下单。
 - 另有 1 个本地大结果分页工具和 1 个内置 Skill 读取工具。套餐权限、接口配额与服务端错误码由 iFinD 决定；不会替接口绕过。
-- 仅使用 IFIND_REFRESH_TOKEN；普通鉴权在内存交换、缓存 access_token，不输出、不持久化。强制换发及写组合须用户明确确认；不自动强制刷新。大响应不静默截断。
+- 普通鉴权用 refresh token 在内存换取并缓存 access token。强制换发及写组合须用户明确确认；不自动强制刷新。大响应不静默截断。
 
 ## 启动
 
-在仓库根目录执行以下构建和启动命令。构建步骤需要 PyYAML。通过 MCP 客户端的凭证配置或父进程环境注入 `IFIND_REFRESH_TOKEN`。
+在仓库根目录执行以下构建和启动命令。构建步骤需要 PyYAML。通过 MCP 客户端的凭证配置或父进程环境注入官方 Skill 使用的 `ifind_api_refresh_token`。大写形式 `IFIND_API_REFRESH_TOKEN` 也可用。现有部署可继续使用 `IFIND_REFRESH_TOKEN`。
 
 ```sh
 python3 -m scripts.bundle_skill
@@ -18,7 +18,7 @@ python3 server.py
 容器版从同一环境变量获取凭证。MCP 客户端通过标准输入和标准输出通信。
 
 ```sh
-docker run --rm -i -e IFIND_REFRESH_TOKEN ghcr.io/tellok/ifind-http-mcp:latest
+docker run --rm -i -e ifind_api_refresh_token ghcr.io/tellok/ifind-http-mcp:latest
 ```
 
 凭证获取方式见 [iFinD 官方部署说明](https://quantapi.51ifind.com/gwstatic/static/ds_web/quantapi-web/help-center/deploy.html)。

@@ -10,8 +10,21 @@ class Fake:
 class Suite(unittest.TestCase):
     def client(self,*results):
         f=Fake(results)
-        with patch.dict(os.environ,{"IFIND_REFRESH_TOKEN":"synthetic-refresh"}): c=server.Client(f)
+        with patch.dict(os.environ,{server.REFRESH_TOKEN_ENV:"synthetic-refresh"}): c=server.Client(f)
         return c,f
+    def test_refresh_token_environment_names(self):
+        cases = (
+            ({server.REFRESH_TOKEN_ENV: " official ", "IFIND_API_REFRESH_TOKEN": "uppercase",
+              "IFIND_REFRESH_TOKEN": "legacy"}, "official"),
+            ({server.REFRESH_TOKEN_ENV: " ", "IFIND_API_REFRESH_TOKEN": " uppercase ",
+              "IFIND_REFRESH_TOKEN": "legacy"}, "uppercase"),
+            ({"IFIND_REFRESH_TOKEN": " legacy "}, "legacy"),
+            ({}, ""),
+        )
+        for env, expected in cases:
+            with self.subTest(names=tuple(env)), patch.dict(os.environ, env, clear=True):
+                self.assertEqual(server.Client(Fake([])).refresh, expected)
+
     def test_catalog(self):
         self.assertEqual(len(server.ROUTES),19)
         self.assertEqual(len(server.TOOLS),21)
@@ -42,7 +55,7 @@ class Suite(unittest.TestCase):
             "files": {name: base64.b64encode(data).decode() for name, data in files.items()},
         })
         f = Fake([])
-        with patch.object(server, "SKILLS", bundle), patch.dict(os.environ, {"IFIND_REFRESH_TOKEN": ""}):
+        with patch.object(server, "SKILLS", bundle), patch.dict(os.environ, {}, clear=True):
             c = server.Client(f)
             for method in ("initialize", "server/discover"):
                 protocol = server.dispatch(c, method, {})

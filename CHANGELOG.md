@@ -1,3 +1,6 @@
+## v0.5.1
+- Use the official iFinD Skill refresh-token environment variable in the server and container catalog while preserving existing deployments.
+
 ## v0.5.0
 - Bundle the official iFinD API Skill during CI and release builds.
 - Publish it over the MCP Skills extension with a read-only `ifind_get_skill_guide` fallback.

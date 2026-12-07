@@ -10,5 +10,5 @@ registry:
     image: ghcr.io/tellok/ifind-http-mcp:latest
     secrets:
       - name: ifind-http.IFIND_REFRESH_TOKEN
-        env: IFIND_REFRESH_TOKEN
+        env: ifind_api_refresh_token
         example: Your iFinD HTTP API refresh token

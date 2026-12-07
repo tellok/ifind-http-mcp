@@ -12,6 +12,7 @@ CATALOG = json.loads(Path(__file__).with_name("catalog.json").read_text())
 ROUTES = CATALOG["routes"]
 VERSION = Path(__file__).with_name("VERSION").read_text().strip()
 BASE = "https://quantapi.51ifind.com/api/v1/"
+REFRESH_TOKEN_ENV = "ifind_api_refresh_token"
 SEP = "ifind_"
 SKILLS = SkillBundle.load()
 LATEST_PROTO = "2026-07-28"
@@ -150,7 +151,11 @@ def provider_code(data):
     except (TypeError,ValueError):return None
 class Client:
     def __init__(self,opener=None):
-        self.refresh=os.environ.get("IFIND_REFRESH_TOKEN","").strip()
+        self.refresh = (
+            os.environ.get(REFRESH_TOKEN_ENV, "").strip()
+            or os.environ.get("IFIND_API_REFRESH_TOKEN", "").strip()
+            or os.environ.get("IFIND_REFRESH_TOKEN", "").strip()
+        )
         self.access=""
         self.valid_until=0
         self.opener=opener or request.build_opener(NoRedirect())
@@ -172,7 +177,7 @@ class Client:
         except (ValueError,RecursionError):raise Fail("iFinD 返回非预期的 JSON") from None
     def obtain(self,rotate=False,force=False):
         if not self.refresh or not re.fullmatch(r'[\x21-\x7e]+',self.refresh):
-            raise Fail("未配置有效的 IFIND_REFRESH_TOKEN 环境变量。")
+            raise Fail(f"未配置有效的 {REFRESH_TOKEN_ENV} 环境变量。")
         if not rotate and not force and self.access and time.monotonic()<self.valid_until:return
         route="update_access_token" if rotate else "get_access_token"
         d=self.http(route,{},{"refresh_token":self.refresh})
