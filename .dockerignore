@@ -3,3 +3,5 @@
 !server.py
 !catalog.json
 !VERSION
+!skill_resources.py
+!bundled-skills.json

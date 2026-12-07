@@ -1,5 +1,6 @@
-import io,json,os,unittest
+import base64,hashlib,io,json,os,unittest
 from unittest.mock import patch
+from urllib.parse import unquote
 import server
 class Fake:
     def __init__(self,results):self.results=list(results);self.calls=[]
@@ -27,23 +28,55 @@ class Suite(unittest.TestCase):
         self.assertFalse(server.ROUTES["snap_shot"]["body"]["properties"])
         self.assertNotIn("required",server.ROUTES["get_thscode"]["body"])
         self.assertNotIn("access_token",server.AUTH_SCHEMA["properties"])
-    def test_docs_first_and_without_credentials(self):
-        protocol=server.dispatch(None,"initialize",{})
-        self.assertTrue(protocol["instructions"].startswith("MUST call ifind_read_official_docs"))
-        for t in server.TOOLS:
-            self.assertTrue(t["description"].startswith("MUST call"))
-        with patch.dict(os.environ,{"IFIND_REFRESH_TOKEN":""}):
-            f=Fake([])
-            c=server.Client(f)
-        end=c.invoke(server.DOC_TOOL,{"tool_name":"ifind_real_time_quotation"})
-        self.assertFalse(end["isError"])
-        docs=end["structuredContent"]["documents"]
-        self.assertTrue(docs[0]["url"].startswith(server.CATALOG["sources"]["web_manual"]+"#"))
-        self.assertTrue(any(x.get("pdf_page") for x in docs))
-        self.assertNotIn("tool_name",c.invoke(server.DOC_TOOL,{})["structuredContent"])
-        with self.assertRaises(server.Fail):
-            c.invoke(server.DOC_TOOL,{"tool_name":"https://example.invalid/"})
-        self.assertEqual(f.calls,[])
+    def test_native_skill_and_guide_without_credentials(self):
+        from skill_resources import EXTENSION, SKILL_URI, SKILL_URI_PREFIX, SkillBundle
+
+        files = {
+            "SKILL.md": b"---\nname: ifind-data-api\ndescription: Test field reference\n---\n# Guide\n",
+            "references/使用说明.md": b"Use a security code and indicator.",
+            "assets/example.bin": b"\x00\xff",
+        }
+        bundle = SkillBundle({
+            "frontmatter": {"name": "ifind-data-api", "description": "Test field reference",
+                            "metadata": {"version": "test"}},
+            "files": {name: base64.b64encode(data).decode() for name, data in files.items()},
+        })
+        f = Fake([])
+        with patch.object(server, "SKILLS", bundle), patch.dict(os.environ, {"IFIND_REFRESH_TOKEN": ""}):
+            c = server.Client(f)
+            for method in ("initialize", "server/discover"):
+                protocol = server.dispatch(c, method, {})
+                self.assertIn(EXTENSION, protocol["capabilities"]["extensions"])
+                self.assertIn("resources", protocol["capabilities"])
+                self.assertIn("ifind_get_skill_guide", protocol["instructions"])
+            self.assertNotIn("ifind_read_official_docs", server.INDEX)
+            listing = server.dispatch(c, "skills/list", {})
+            self.assertEqual(listing["resultType"], "complete")
+            item = server.dispatch(c, "skills/get", {"uri": SKILL_URI})["skill"]
+            self.assertEqual(listing["skills"], [item])
+            self.assertEqual(item["frontmatter"]["metadata"]["version"], "test")
+            resources = server.dispatch(c, "resources/list", {})["resources"]
+            self.assertEqual({x["uri"] for x in resources}, {x["uri"] for x in item["resources"]})
+            for resource in item["resources"]:
+                name = unquote(resource["uri"].removeprefix(SKILL_URI_PREFIX))
+                data = files[name]
+                result = server.dispatch(c, "resources/read", {"uri": resource["uri"]})["contents"][0]
+                content = result["text"].encode() if "text" in result else base64.b64decode(result["blob"])
+                self.assertEqual(content, data)
+                self.assertEqual(resource["size"], len(data))
+                self.assertEqual(resource["digest"], "sha256:" + hashlib.sha256(data).hexdigest())
+            guide = c.invoke(server.GUIDE_TOOL, {})["structuredContent"]
+            self.assertEqual(guide["uri"], SKILL_URI)
+            self.assertEqual(guide["text"], files["SKILL.md"].decode())
+            guide = c.invoke(server.GUIDE_TOOL, {"skill": "ifind-data-api", "file": "references/使用说明.md"})
+            self.assertEqual(guide["content"][0]["text"], files["references/使用说明.md"].decode())
+            self.assertIn("%", guide["structuredContent"]["uri"])
+            with self.assertRaises(server.Fail):
+                c.invoke(server.GUIDE_TOOL, {"file": "../SKILL.md"})
+            with self.assertRaises(ValueError):
+                server.dispatch(c, "resources/read", {"uri": "file:///etc/passwd"})
+        self.assertEqual(f.calls, [])
+
     def test_read_and_retry(self):
         c,f=self.client({"data":{"access_token":"secret-a"}},{"errorcode":-1302},{"data":{"access_token":"secret-b"}},{"errorcode":0,"tables":[],"access_token":"secret-b","echo":"synthetic-refresh"})
         r=c.invoke("ifind_real_time_quotation",{"body":{"codes":"600839.SH","indicators":"latest"}})

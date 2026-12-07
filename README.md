@@ -3,14 +3,15 @@
 同花顺 iFinD HTTP API 的非官方 stdio MCP 适配器。以 iFinD 官网「下载中心 → HTTP API 用户手册」、在线函数手册及应用示例合并核对端点。catalog.json 由 generate_catalog.py 从下载的材料生成，含 SHA-256 和来源；发现未识别接口会报差异，不会静默漏掉。参数结构保留官方字段、灵活的供应商嵌套参数及返回的原始 JSON 结构。
 
 - 19 个不同的 HTTP 路径；交易日查询和日期偏移共用 get_trade_dates，PMS 的 11 个功能共用 portfolio_manage（含文件导入）。组合操作仅作用于 iFinD PMS 台账，不对接券商下单。
-- 另外有 1 个本地大结果分页工具和 1 个官方文档导航工具。套餐权限、接口配额与服务端错误码由 iFinD 决定；不会替接口绕过。
+- 另有 1 个本地大结果分页工具和 1 个内置 Skill 读取工具。套餐权限、接口配额与服务端错误码由 iFinD 决定；不会替接口绕过。
 - 仅使用 IFIND_REFRESH_TOKEN；普通鉴权在内存交换、缓存 access_token，不输出、不持久化。强制换发及写组合须用户明确确认；不自动强制刷新。大响应不静默截断。
 
 ## 启动
 
-在仓库根目录运行以下命令。通过 MCP 客户端的凭证配置或父进程环境注入 `IFIND_REFRESH_TOKEN`。
+在仓库根目录执行以下构建和启动命令。构建步骤需要 PyYAML。通过 MCP 客户端的凭证配置或父进程环境注入 `IFIND_REFRESH_TOKEN`。
 
 ```sh
+python3 -m scripts.bundle_skill
 python3 server.py
 ```
 
@@ -22,9 +23,11 @@ docker run --rm -i -e IFIND_REFRESH_TOKEN ghcr.io/tellok/ifind-http-mcp:latest
 
 凭证获取方式见 [iFinD 官方部署说明](https://quantapi.51ifind.com/gwstatic/static/ds_web/quantapi-web/help-center/deploy.html)。
 
-## Agent 先读官方文档
+## 官方 iFinD API Skill
 
-MCP 握手的 `instructions` 和每个业务工具的描述开头都带 `MUST` 提示。先调用只读的 `ifind_read_official_docs`，可传工具名（例如 `ifind_real_time_quotation`），然后打开并阅读返回的官方在线手册章节、HTTP API 手册对应页或示例。这个工具无需 token，只返回文档链接及从流水线生成的定位信息，不下载或执行网页内容。它是给 Agent 的操作指引，不会在服务器端拦截未先读文档的工具调用。
+支持 MCP Skills 扩展的客户端可通过 `skills/list`、`skills/get` 和 `resources/read` 加载 `skill://ifind-http-mcp/ifind-data-api/SKILL.md` 及其引用文件。其他客户端可调用 `ifind_get_skill_guide` 读取同一份内容，`file` 默认是 `SKILL.md`，再传相对路径读取相关参考文档。
+
+CI 与发布流水线每次构建都从[同花顺官网下载官方 Skill ZIP](https://quantapi.51ifind.com/ds_service_basic/skills/download/ifind-supercommand/ifind-data-api)，校验包结构并记录 Skill 版本和 ZIP 的 SHA-256。发布流程把同一份包传给两个架构的构建任务。镜像在运行时通过 MCP 提供包内资源，读取说明文件无需 iFinD 凭证。
 
 ### 官方资料
 

@@ -3,21 +3,21 @@
 import base64, binascii, json, os, re, secrets, sys, time
 from collections import OrderedDict
 from pathlib import Path
-from urllib import request, error, parse
+from urllib import request, error
+
+from skill_resources import (
+    EXTENSION, GUIDE_INPUT, GUIDE_TOOL, GUIDANCE, SKILL_METHODS, SKILL_NAME, SkillBundle, cacheable,
+)
 CATALOG = json.loads(Path(__file__).with_name("catalog.json").read_text())
 ROUTES = CATALOG["routes"]
 VERSION = Path(__file__).with_name("VERSION").read_text().strip()
 BASE = "https://quantapi.51ifind.com/api/v1/"
 SEP = "ifind_"
-DOC_TOOL = SEP + "read_official_docs"
-DOC_FIRST = ("MUST call ifind_read_official_docs first, then read the relevant official iFinD online "
-             "documentation it points to before using this tool. Pass this tool's name as tool_name. ")
+SKILLS = SkillBundle.load()
+LATEST_PROTO = "2026-07-28"
 SERVER_INSTRUCTIONS = (
-    "MUST call ifind_read_official_docs and read the relevant official iFinD online documentation "
-    "before calling any other iFinD tool. Reuse the documentation already consulted for the same "
-    "operation in the current task. For a different operation, consult its own section first. "
-    f"Official online manual: {CATALOG['sources']['web_manual']}. "
-    "Use the provider's field names in body. PMS writes and forced token rotation require explicit user confirmation."
+    GUIDANCE + " Use the provider's field names in body. "
+    "PMS writes and forced token rotation require explicit user confirmation."
 )
 MAX_BODY = 32 * 1024 * 1024
 MAX_CHUNK = 48_000
@@ -46,48 +46,13 @@ AUTH_SCHEMA = obj({
 }, ("authenticated", "rotation"), "MCP 不向调用者返回任何登录凭证。")
 ERROR_SCHEMA = obj({"error": {"type": "string", "description": "MCP 错误说明。"}}, ("error",))
 
-DOC_INPUT = {
-    "type": "object",
-    "properties": {"tool_name": {
-        "type": "string", "enum": sorted([SEP+n for n in ROUTES] + [SEP+"read_result_page"]),
-        "description": "要查阅的业务工具原始名称。省略则返回 iFinD 官方资料总入口。",
-    }},
-    "additionalProperties": False,
-}
-DOC_OUTPUT = obj({
-    "tool_name": {"type": "string", "description": "要查阅的业务工具。"},
-    "documents": {"type": "array", "description": "官方文档链接及对应章节。", "items": obj({
-        "url": {"type": "string", "format": "uri", "description": "同花顺 iFinD 官方 HTTPS 链接。"},
-        "title": {"type": "string", "description": "官方资料名称。"},
-        "section": {"type": "string", "description": "适用章节名（如官方资料中可定位）。"},
-        "pdf_page": {"type": "integer", "minimum": 1, "description": "PDF 文件内从 1 起算的页码。"},
-    }, ("url", "title"))},
-    "next_step": {"type": "string", "description": "如何使用官方资料。"},
-}, ("documents", "next_step"))
+GUIDE_OUTPUT = obj({
+    "skill": {"type": "string", "enum": [SKILL_NAME]},
+    "file": {"type": "string"},
+    "uri": {"type": "string", "format": "uri"},
+    "text": {"type": "string"},
+}, ("skill", "file", "uri", "text"))
 
-def official_docs(tool_name=None):
-    sources = CATALOG["sources"]
-    titles = {"web_manual": "iFinD 在线函数手册", "official_pdf": "iFinD 下载中心：HTTP API 用户手册",
-              "examples": "iFinD 官方应用示例"}
-    route = ROUTES.get(tool_name[len(SEP):]) if tool_name else None
-    documents = []
-    for source in ("web_manual", "official_pdf", "examples"):
-        refs = [r for r in route["provenance"] if r["source"] == source] if route else []
-        for ref in refs or [{}]:
-            doc = {"title": titles[source], "url": sources[source]}
-            if "anchor" in ref:
-                doc["url"] += "#" + parse.quote(ref["anchor"])
-            for key in ("section", "pdf_page"):
-                if key in ref:
-                    doc[key] = ref[key]
-            documents.append(doc)
-    data = {"documents": documents, "next_step":
-            "MUST open and read the relevant official page before the business tool call. "
-            "Check request fields, indicators, and response semantics. For HTTP-specific details, "
-            "use the HTTP API manual (download center); application examples are not a schema."}
-    if tool_name:
-        data["tool_name"] = tool_name
-    return data
 
 def result_schema(success, paginate):
     variants = [success, ERROR_SCHEMA]
@@ -104,12 +69,13 @@ class NoRedirect(request.HTTPRedirectHandler):
 def enc(x):return json.dumps(x,ensure_ascii=False,allow_nan=False,separators=(",",":"))
 def make_tools():
     result=[{
-        "name": DOC_TOOL,
-        "description": "MUST call this first before any other iFinD tool. Finds the relevant official "
-                       "iFinD online documentation and HTTP API manual section. Open and read the "
-                       "returned official sources before forming arguments; no iFinD token is required.",
-        "inputSchema": DOC_INPUT, "outputSchema": result_schema(DOC_OUTPUT, False),
-        "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False},
+        "name": GUIDE_TOOL,
+        "description": "Read the bundled official iFinD API Skill when native MCP Skills are unavailable. "
+                       "Defaults to the ifind-data-api SKILL.md. Use file for a relevant reference. "
+                       "This read-only tool requires no iFinD credentials.",
+        "inputSchema": GUIDE_INPUT, "outputSchema": result_schema(GUIDE_OUTPUT, False),
+        "annotations": {"readOnlyHint": True, "destructiveHint": False,
+                        "idempotentHint": True, "openWorldHint": False},
     }]
     for n,e in ROUTES.items():
         p={}
@@ -134,7 +100,7 @@ def make_tools():
                                    else "官方资料未声明可机器验证的响应字段。")
         # A table can list names/comments without defining nullability,
         # optionality or nested wire structure. Do not invent them.
-        description = DOC_FIRST + e["description"]
+        description = e["description"] + "\n\n" + GUIDANCE
         if auth:
             description += "。仅返回鉴权状态，不返回任何凭证。"
         result.append({"name":SEP+n,"description":description,
@@ -144,7 +110,7 @@ def make_tools():
                 "provenance":e["provenance"],"coverage":e["coverage"]}},
             "inputSchema":{"type":"object","properties":p,"required":required,"additionalProperties":False},
             "annotations":{"readOnlyHint":n not in ("update_access_token","portfolio_manage"),"destructiveHint":n in ("update_access_token","portfolio_manage"),"openWorldHint":True}})
-    result.append({"name":SEP+"read_result_page","description":DOC_FIRST+"读取本次 MCP 进程缓存的大结果；返回指定页的原始 JSON 片段。","inputSchema":{"type":"object","properties":{"result_id":{"type":"string","description":"初次分页响应给出的缓存 ID。"},"page":{"type":"integer","minimum":1,"description":"要读取的页码，从 1 开始。"}},"required":["result_id","page"],"additionalProperties":False},"outputSchema":result_schema(PAGE_SCHEMA,False),"annotations":{"readOnlyHint":True,"openWorldHint":False}})
+    result.append({"name":SEP+"read_result_page","description":"读取本次 MCP 进程缓存的大结果，返回指定页的原始 JSON 片段。","inputSchema":{"type":"object","properties":{"result_id":{"type":"string","description":"初次分页响应给出的缓存 ID。"},"page":{"type":"integer","minimum":1,"description":"要读取的页码，从 1 开始。"}},"required":["result_id","page"],"additionalProperties":False},"outputSchema":result_schema(PAGE_SCHEMA,False),"annotations":{"readOnlyHint":True,"openWorldHint":False}})
     return result
 TOOLS=make_tools()
 INDEX={t["name"]:t for t in TOOLS}
@@ -239,8 +205,18 @@ class Client:
     def invoke(self,name,args):
         if name not in INDEX:raise Fail("未知工具")
         check(args,INDEX[name]["inputSchema"])
-        if name == DOC_TOOL:
-            return self.format(official_docs(args.get("tool_name")))
+        if name == GUIDE_TOOL:
+            if SKILLS is None:
+                raise Fail("The build-time iFinD skill bundle is missing. Run python3 -m scripts.bundle_skill.")
+            try:
+                guide = SKILLS.guide(args.get("file", "SKILL.md"))
+            except ValueError as e:
+                raise Fail(str(e)) from None
+            return {
+                "content": [{"type": "text", "text": guide["text"]}],
+                "structuredContent": guide,
+                "isError": False,
+            }
         endpoint=name[len(SEP):]
         if endpoint=="read_result_page":
             uid,i=args["result_id"],args["page"]
@@ -273,12 +249,27 @@ class Client:
     def format_page(uid,i,pages):
         d={"result_id":uid,"pages":len(pages),"page":i,"json_fragment":pages[i-1]}
         return {"content":[{"type":"text","text":enc(d)}],"structuredContent":d,"isError":False}
+def capabilities():
+    result = {"tools": {}}
+    if SKILLS is not None:
+        result.update(resources={}, extensions={EXTENSION: {}})
+    return result
+
+
 def dispatch(client,m,p):
+    if m == "server/discover":
+        return cacheable(supportedVersions=[LATEST_PROTO], capabilities=capabilities(),
+                         _meta={"io.modelcontextprotocol/serverInfo": {"name": "ifind-http-mcp", "version": VERSION}},
+                         instructions=SERVER_INSTRUCTIONS)
     if m=="initialize":
         requested=p.get("protocolVersion")
         return {"protocolVersion":requested if requested in PROTO else "2025-11-25",
-          "capabilities":{"tools":{}},"serverInfo":{"name":"ifind-http-mcp","version":VERSION},
+          "capabilities":capabilities(),"serverInfo":{"name":"ifind-http-mcp","version":VERSION},
           "instructions":SERVER_INSTRUCTIONS}
+    if m in SKILL_METHODS:
+        if SKILLS is None:
+            raise KeyError(m)
+        return SKILLS.dispatch(m, p)
     if m=="tools/list": return {"tools":TOOLS}
     if m=="ping": return {}
     if m=="tools/call":
@@ -295,7 +286,12 @@ def main():
             if "id" not in req:continue
             p=req.get("params") or {}
             if not isinstance(p,dict) or not isinstance(req.get("method"),str):raise ValueError()
-            out={"result":dispatch(c,req["method"],p)}
+            method = req["method"]
+            result = dispatch(c, method, p)
+            meta = p.get("_meta")
+            if isinstance(meta, dict) and meta.get("io.modelcontextprotocol/protocolVersion") == LATEST_PROTO:
+                result = cacheable(**result) if method == "tools/list" else {"resultType": "complete", **result}
+            out = {"result": result}
         except KeyError:out={"error":{"code":-32601,"message":"Method not found"}}
         except (ValueError,TypeError):out={"error":{"code":-32602,"message":"Invalid request or params"}}
         except Exception:out={"error":{"code":-32603,"message":"Internal error"}}

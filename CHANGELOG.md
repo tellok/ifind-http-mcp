@@ -1,3 +1,7 @@
+## v0.5.0
+- Bundle the official iFinD API Skill during CI and release builds.
+- Publish it over the MCP Skills extension with a read-only `ifind_get_skill_guide` fallback.
+
 ## v0.4.0
 - Standardize source and container startup on the `IFIND_REFRESH_TOKEN` environment variable.
 - Remove the machine-specific launcher and document the public MCP entry point.

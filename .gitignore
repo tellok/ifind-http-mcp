@@ -5,3 +5,4 @@ __pycache__/
 .env.*
 *.env
 .envrc
+/bundled-skills.json

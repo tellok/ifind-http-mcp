@@ -15,12 +15,16 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils python3-yaml
       - run: bash scripts/check_upstream.sh --write
+      - name: Bundle the official iFinD API Skill
+        run: /usr/bin/python3 -m scripts.bundle_skill
       - uses: actions/upload-artifact@v4
         with:
-          name: generated-catalog
-          path: catalog.json
+          name: generated-inputs
+          path: |
+            catalog.json
+            bundled-skills.json
           if-no-files-found: error
           overwrite: true
   build:
@@ -42,7 +46,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: generated-catalog
+          name: generated-inputs
       - name: Test, build, and push validated image by digest
         env:
           GH_TOKEN: ${{ github.token }}
