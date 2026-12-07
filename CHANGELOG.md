@@ -1,3 +1,6 @@
+## v0.6.1
+- Include the official Skill HTTP catalog module in the Docker build context.
+
 ## v0.6.0
 - Cover the official Skill's 13 auxiliary HTTP endpoints and its historical data path.
 - Verify both official HTTP inventories during CI, release builds and scheduled checks.

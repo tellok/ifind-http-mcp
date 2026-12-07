@@ -4,4 +4,5 @@
 !catalog.json
 !VERSION
 !skill_resources.py
+!skill_http_catalog.py
 !bundled-skills.json
