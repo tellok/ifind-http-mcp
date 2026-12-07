@@ -9,7 +9,22 @@ concurrency:
   group: ifind-http-release
   cancel-in-progress: false
 jobs:
+  extract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: bash scripts/check_upstream.sh --write
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generated-catalog
+          path: catalog.json
+          if-no-files-found: error
+          overwrite: true
   build:
+    needs: extract
     strategy:
       matrix:
         include:
@@ -25,6 +40,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: generated-catalog
       - name: Test, build, and push validated image by digest
         env:
           GH_TOKEN: ${{ github.token }}
@@ -33,7 +51,7 @@ jobs:
           set -euo pipefail
           version=$(cat VERSION)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF" == "refs/tags/v$version" ]]
-          python3 -m unittest -v test_server
+          python3 -m unittest -v
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use

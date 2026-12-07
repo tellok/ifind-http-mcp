@@ -11,7 +11,36 @@ BASE = "https://quantapi.51ifind.com/api/v1/"
 SEP = "ifind_"
 MAX_BODY = 32 * 1024 * 1024
 MAX_CHUNK = 48_000
+# Runtime policy is independent of scraped docs and is never metadata.
 WRITES = {"newportf", "importf", "fileimport", "cashacs", "deal"}
+PMS_READS = {"query_commit", "query_exchange_records", "query_overview",
+             "query_positions", "query_perform", "query_risk_profits"}
+
+def obj(props, required=(), description=None):
+    schema = {"type": "object", "properties": props, "required": list(required), "additionalProperties": True}
+    if description:
+        schema["description"] = description
+    return schema
+
+PAGE_PROPS = {
+    "result_id": {"type": "string", "description": "本次 MCP 会话的分页缓存 ID。"},
+    "pages": {"type": "integer", "minimum": 1, "description": "缓存结果的总页数。"},
+    "page": {"type": "integer", "minimum": 1, "description": "从 1 开始的当前页码。"},
+    "json_fragment": {"type": "string", "description": "拼接全部页后可解析的 JSON 片段。"},
+    "notice": {"type": "string", "description": "分页缓存提示。"},
+}
+PAGE_SCHEMA = obj(PAGE_PROPS, ("result_id", "pages", "page", "json_fragment"))
+AUTH_SCHEMA = obj({
+    "authenticated": {"type": "boolean", "description": "鉴权成功状态。"},
+    "rotation": {"type": "boolean", "description": "本次是否强制换发。"},
+}, ("authenticated", "rotation"), "MCP 不向调用者返回任何登录凭证。")
+ERROR_SCHEMA = obj({"error": {"type": "string", "description": "MCP 错误说明。"}}, ("error",))
+
+def result_schema(success, paginate):
+    variants = [success, ERROR_SCHEMA]
+    if paginate:
+        variants.append(PAGE_SCHEMA)
+    return {"type": "object", "anyOf": variants}
 PROTO = {"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"}
 REDACT = {"token","refreshtoken","accesstoken","authorization","apikey","password","cookie","secret"}
 class Fail(Exception): pass
@@ -25,27 +54,48 @@ def make_tools():
     for n,e in ROUTES.items():
         p={}
         if n not in ("get_access_token","update_access_token"):
-            p["body"]=e["body"]; p["language"]={"type":"string","enum":["cn","en"],"description":"iFinD ifindlang 请求头；默认 cn。"}
+            p["body"]=dict(e["body"])
+            if "description" not in p["body"]:
+                p["body"]["description"] = ("iFinD HTTP 文档中可提取的请求字段。" if e["coverage"]["request_fields"]
+                                             else "官方资料未声明可机器验证的请求字段；不把示例当契约。")
+            p["language"]={"type":"string","enum":["cn","en"],"description":"iFinD ifindlang 请求头；默认 cn。"}
         if n in ("update_access_token","portfolio_manage"):
             p["confirm"]= {"type":"boolean","const":True,"description":"用户明确确认这项凭证或组合台账变更时才传 true；不要自行确认。"}
         if n=="portfolio_manage":
-            p["file"]={"type":"object","description":"仅 fileimport 使用；显式提供 Excel 文件名和 Base64 内容，不从本地路径自动读取。","properties":{"filename":{"type":"string"},"content_base64":{"type":"string"}},"required":["filename","content_base64"],"additionalProperties":False}
+            body_props = dict(p["body"].get("properties", {}))
+            file_info = body_props.pop("file", {})
+            p["body"]["properties"] = body_props
+            p["file"]={"type":"object","description":file_info.get("description", "")+"。仅 fileimport；文件名和 Base64 内容，不读取本地路径。","properties":{"filename":{"type":"string"},"content_base64":{"type":"string"}},"required":["filename","content_base64"],"additionalProperties":False}
         required=["confirm"] if n=="update_access_token" else ["body"] if n not in ("get_access_token","get_data_volume") else []
-        result.append({"name":SEP+n,"description":e["description"],
+        auth = n in ("get_access_token", "update_access_token")
+        response = dict(e["response"])
+        response["description"] = ("iFinD HTTP 文档中的已声明响应字段；允许额外字段。"
+                                   if e["coverage"]["response_fields"]
+                                   else "官方资料未声明可机器验证的响应字段。")
+        # A table can list names/comments without defining nullability,
+        # optionality or nested wire structure. Do not invent them.
+        description = e["description"]
+        if auth:
+            description += "。仅返回鉴权状态，不返回任何凭证。"
+        result.append({"name":SEP+n,"description":description,
+            "outputSchema":result_schema(AUTH_SCHEMA if auth else response, not auth),
+            "_meta":{"ifind-http-mcp/documentation":{
+                "sources":{k:CATALOG["sources"][k] for k in e["sources"]},
+                "provenance":e["provenance"],"coverage":e["coverage"]}},
             "inputSchema":{"type":"object","properties":p,"required":required,"additionalProperties":False},
             "annotations":{"readOnlyHint":n not in ("update_access_token","portfolio_manage"),"destructiveHint":n in ("update_access_token","portfolio_manage"),"openWorldHint":True}})
-    result.append({"name":SEP+"read_result_page","description":"读取本次 MCP 进程缓存的大结果；返回指定页的原始 JSON 片段。","inputSchema":{"type":"object","properties":{"result_id":{"type":"string"},"page":{"type":"integer","minimum":1}},"required":["result_id","page"],"additionalProperties":False},"annotations":{"readOnlyHint":True,"openWorldHint":False}})
+    result.append({"name":SEP+"read_result_page","description":"读取本次 MCP 进程缓存的大结果；返回指定页的原始 JSON 片段。","inputSchema":{"type":"object","properties":{"result_id":{"type":"string","description":"初次分页响应给出的缓存 ID。"},"page":{"type":"integer","minimum":1,"description":"要读取的页码，从 1 开始。"}},"required":["result_id","page"],"additionalProperties":False},"outputSchema":result_schema(PAGE_SCHEMA,False),"annotations":{"readOnlyHint":True,"openWorldHint":False}})
     return result
 TOOLS=make_tools()
 INDEX={t["name"]:t for t in TOOLS}
 def check(obj,schema,label="arguments"):
     typ=schema.get("type")
-    tests={"object":lambda:isinstance(obj,dict),"string":lambda:isinstance(obj,str),"array":lambda:isinstance(obj,list),"boolean":lambda:type(obj)is bool,"integer":lambda:type(obj)is int}
+    tests={"object":lambda:isinstance(obj,dict),"string":lambda:isinstance(obj,str),"array":lambda:isinstance(obj,list),"boolean":lambda:type(obj)is bool,"integer":lambda:type(obj)is int,"number":lambda:type(obj) in (int,float)}
     if typ and not tests[typ]():raise Fail(f"{label} 必须是 {typ}")
     if "const" in schema and obj is not schema["const"]:raise Fail(f"{label} 需要用户显式确认")
     if "enum" in schema and obj not in schema["enum"]:raise Fail(f"{label} 值不在官方支持范围")
     if type(obj)is int and "minimum" in schema and obj<schema["minimum"]:raise Fail(f"{label} 数值过小")
-    if isinstance(obj,dict) and typ=="object":
+    if isinstance(obj,dict) and (typ=="object" or "properties" in schema):
         props=schema.get("properties",{})
         for k in schema.get("required",[]):
             if k not in obj:raise Fail(f"{label}.{k} 必填")
@@ -140,6 +190,8 @@ class Client:
             return self.format({"authenticated":True,"rotation":endpoint=="update_access_token"})
         b=args.get("body",{})
         file=args.get("file")
+        if endpoint=="portfolio_manage" and b.get("func") not in WRITES | PMS_READS:
+            raise Fail("不支持的 PMS 台账操作。")
         write=endpoint=="portfolio_manage" and b.get("func") in WRITES
         if write and args.get("confirm") is not True:raise Fail("PMS 台账有变更，需用户显式确认。")
         if bool(file)!=(endpoint=="portfolio_manage" and b.get("func")=="fileimport"):raise Fail("只有 fileimport 允许且要求 file 参数。")

@@ -22,7 +22,12 @@ run = subprocess.run(
 )
 replies = {reply["id"]: reply["result"] for reply in map(json.loads, run.stdout.splitlines())}
 assert replies[1]["serverInfo"] == {"name": "ifind-http-mcp", "version": version}
-actual = {tool["name"] for tool in replies[2]["tools"]}
+tools = replies[2]["tools"]
+for tool in tools:
+    assert tool["description"]
+    assert tool["inputSchema"]["type"] == "object"
+    assert tool["outputSchema"]["type"] == "object"
+actual = {tool["name"] for tool in tools}
 expected = {"ifind_" + route for route in routes}
 assert actual >= expected and len(actual - expected) == 1, (actual - expected, expected - actual)
 print(f"MCP {version}: {len(actual)} tools")

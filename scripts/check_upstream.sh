@@ -12,4 +12,7 @@ get "$base/help-center/manual.html" > "$tmp/manual.html"
 pdftotext -layout "$tmp/manual.pdf" "$tmp/manual.txt"
 python3 generate_catalog.py --manual-text "$tmp/manual.txt" --manual-pdf "$tmp/manual.pdf" \
   --examples-html "$tmp/examples.html" --web-manual-html "$tmp/manual.html" "$tmp/catalog.json"
-diff -u <(jq -S '.routes' catalog.json) <(jq -S '.routes' "$tmp/catalog.json")
+diff -u <(jq -S '{sources,routes}' catalog.json) <(jq -S '{sources,routes}' "$tmp/catalog.json")
+if [[ "${1:-}" == "--write" ]]; then
+  cp "$tmp/catalog.json" catalog.json
+fi

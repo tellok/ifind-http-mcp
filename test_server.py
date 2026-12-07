@@ -14,7 +14,19 @@ class Suite(unittest.TestCase):
     def test_catalog(self):
         self.assertEqual(len(server.ROUTES),19)
         self.assertEqual(len(server.TOOLS),20)
-        self.assertEqual(len(server.ROUTES["portfolio_manage"]["body"]["properties"]["func"]["enum"]),11)
+        self.assertEqual(len(server.WRITES | server.PMS_READS),11)
+        for tool in server.TOOLS:
+            self.assertTrue(tool["description"])
+            self.assertEqual(tool["inputSchema"]["type"],"object")
+            self.assertEqual(tool["outputSchema"]["type"],"object")
+        route=server.ROUTES["real_time_quotation"]
+        self.assertEqual(route["body"]["properties"]["codes"]["type"],"string")
+        self.assertIn("description",route["response"]["properties"]["errorcode"])
+        self.assertNotIn("type",route["response"]["properties"]["errorcode"])
+        self.assertIn("official_pdf",route["sources"])
+        self.assertFalse(server.ROUTES["snap_shot"]["body"]["properties"])
+        self.assertNotIn("required",server.ROUTES["get_thscode"]["body"])
+        self.assertNotIn("access_token",server.AUTH_SCHEMA["properties"])
     def test_read_and_retry(self):
         c,f=self.client({"data":{"access_token":"secret-a"}},{"errorcode":-1302},{"data":{"access_token":"secret-b"}},{"errorcode":0,"tables":[],"access_token":"secret-b","echo":"synthetic-refresh"})
         r=c.invoke("ifind_real_time_quotation",{"body":{"codes":"600839.SH","indicators":"latest"}})
@@ -27,6 +39,11 @@ class Suite(unittest.TestCase):
         for n,p in [("ifind_update_access_token",{}),("ifind_portfolio_manage",{"body":{"func":"deal"}}),("ifind_portfolio_manage",{"body":{"func":"invented"}})]:
             with self.assertRaises(server.Fail):c.invoke(n,p)
         self.assertEqual(len(f.calls),0)
+    def test_mixed_table_options_do_not_become_top_level_required(self):
+        c,f=self.client({"data":{"access_token":"synthetic-new"}},{"errorcode":0})
+        r=c.invoke("ifind_get_thscode",{"body":{"seccode":"300033","functionpara":{"mode":"seccode"}}})
+        self.assertFalse(r["isError"])
+        self.assertEqual(len(f.calls),2)
     def test_multipart(self):
         c,f=self.client({"data":{"access_token":"abc"}},{"errorcode":0})
         r=c.invoke("ifind_portfolio_manage",{"confirm":True,"body":{"func":"fileimport","portfid":1},"file":{"filename":"input.xlsx","content_base64":"ZHVtbXk="}})

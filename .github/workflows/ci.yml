@@ -12,7 +12,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - run: python3 -m unittest -v test_server
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: bash scripts/check_upstream.sh --write
+      - run: python3 -m unittest -v
       - run: |
           docker build --build-arg "VERSION=$(cat VERSION)" -t ifind-http-mcp:test .
           python3 scripts/smoke_image.py ifind-http-mcp:test

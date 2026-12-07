@@ -11,550 +11,1428 @@
   },
   "routes": {
     "basic_data_service": {
-      "description": "查询基础数据及财务指标。",
+      "description": "基础数据",
       "body": {
         "type": "object",
-        "properties": {
-          "codes": {
-            "type": "string",
-            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
-          },
-          "indipara": {
-            "type": "array",
-            "description": "指标对象列表；每项含 indicator，按需附 indiparams。",
-            "items": {
-              "type": "object",
-              "required": [
-                "indicator"
-              ],
-              "properties": {
-                "indicator": {
-                  "type": "string",
-                  "description": "官方指标 ID。"
-                },
-                "indiparams": {
-                  "type": "array",
-                  "description": "按官方指标顺序传入的参数。",
-                  "items": {}
-                }
-              },
-              "additionalProperties": true
-            }
-          }
-        },
-        "additionalProperties": true
-      },
-      "sources": [
-        "official_pdf",
-        "examples",
-        "web_manual"
-      ]
-    },
-    "cmd_history_quotation": {
-      "description": "查询历史行情。",
-      "body": {
-        "type": "object",
-        "properties": {
-          "codes": {
-            "type": "string",
-            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
-          },
-          "indicators": {
-            "type": "string",
-            "description": "逗号分隔的指标 ID，保持官方拼写。"
-          },
-          "startdate": {
-            "type": "string",
-            "description": "iFinD 官方日期或时点参数。"
-          },
-          "enddate": {
-            "type": "string",
-            "description": "iFinD 官方日期或时点参数。"
-          },
-          "functionpara": {
-            "type": "object",
-            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
-          }
-        },
-        "additionalProperties": true
-      },
-      "sources": [
-        "official_pdf",
-        "examples",
-        "web_manual"
-      ]
-    },
-    "data_pool": {
-      "description": "查询板块成分及数据池报表。",
-      "body": {
-        "type": "object",
-        "properties": {
-          "reportname": {
-            "type": "string",
-            "description": "官方数据池报表 ID。"
-          },
-          "functionpara": {
-            "type": "object",
-            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
-          },
-          "outputpara": {
-            "type": "string",
-            "description": "官方输出字段串。"
-          }
-        },
-        "additionalProperties": true
-      },
-      "sources": [
-        "official_pdf",
-        "examples"
-      ]
-    },
-    "date_sequence": {
-      "description": "按日期序列查询指标。",
-      "body": {
-        "type": "object",
-        "properties": {
-          "codes": {
-            "type": "string",
-            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
-          },
-          "startdate": {
-            "type": "string",
-            "description": "iFinD 官方日期或时点参数。"
-          },
-          "enddate": {
-            "type": "string",
-            "description": "iFinD 官方日期或时点参数。"
-          },
-          "indipara": {
-            "type": "array",
-            "description": "指标对象列表；每项含 indicator，按需附 indiparams。",
-            "items": {
-              "type": "object",
-              "required": [
-                "indicator"
-              ],
-              "properties": {
-                "indicator": {
-                  "type": "string",
-                  "description": "官方指标 ID。"
-                },
-                "indiparams": {
-                  "type": "array",
-                  "description": "按官方指标顺序传入的参数。",
-                  "items": {}
-                }
-              },
-              "additionalProperties": true
-            }
-          },
-          "functionpara": {
-            "type": "object",
-            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
-          }
-        },
-        "additionalProperties": true
-      },
-      "sources": [
-        "official_pdf",
-        "examples",
-        "web_manual"
-      ]
-    },
-    "edb_service": {
-      "description": "查询经济数据库指标。",
-      "body": {
-        "type": "object",
-        "properties": {
-          "indicators": {
-            "type": "string",
-            "description": "逗号分隔的指标 ID，保持官方拼写。"
-          },
-          "startdate": {
-            "type": "string",
-            "description": "iFinD 官方日期或时点参数。"
-          },
-          "enddate": {
-            "type": "string",
-            "description": "iFinD 官方日期或时点参数。"
-          },
-          "functionpara": {
-            "type": "object",
-            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
-          }
-        },
-        "additionalProperties": true
-      },
-      "sources": [
-        "official_pdf",
-        "examples",
-        "web_manual"
-      ]
-    },
-    "final_fund_valuation": {
-      "description": "查询基金日最终估值。",
-      "body": {
-        "type": "object",
-        "properties": {
-          "codes": {
-            "type": "string",
-            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
-          },
-          "functionpara": {
-            "type": "object",
-            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
-          },
-          "outputpara": {
-            "type": "string",
-            "description": "官方输出字段串。"
-          }
-        },
-        "additionalProperties": true
-      },
-      "sources": [
-        "official_pdf"
-      ]
-    },
-    "fund_valuation": {
-      "description": "查询基金盘中实时估值。",
-      "body": {
-        "type": "object",
-        "properties": {
-          "codes": {
-            "type": "string",
-            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
-          },
-          "functionpara": {
-            "type": "object",
-            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
-          },
-          "outputpara": {
-            "type": "string",
-            "description": "官方输出字段串。"
-          }
-        },
-        "additionalProperties": true
-      },
-      "sources": [
-        "official_pdf",
-        "web_manual"
-      ]
-    },
-    "get_access_token": {
-      "description": "验证 iFinD HTTP 鉴权；仅返回状态，不返回访问凭证。",
-      "body": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": true
-      },
-      "sources": [
-        "official_pdf",
-        "examples"
-      ]
-    },
-    "get_data_volume": {
-      "description": "查询账户数据用量，不需要请求体参数。",
-      "body": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": true
-      },
-      "sources": [
-        "official_pdf"
-      ]
-    },
-    "get_error_message": {
-      "description": "查 iFinD 错误码的含义。",
-      "body": {
-        "type": "object",
-        "properties": {
-          "errorcode": {
-            "type": "integer",
-            "description": "供应商返回的数值错误码。"
-          }
-        },
         "additionalProperties": true,
+        "properties": {
+          "codes": {
+            "description": "半角逗号分隔的所有代码",
+            "type": "string"
+          },
+          "indipara": {
+            "description": "各个指标及其相关参数， indicator代表指标英文名， indiparams代表 该指标的用户层的参数， otherparams代表用户无需知晓但传输给服 务端所需的其他参数。 otherparams中sys用来标记服务端所需的 name中为True的参数。推荐使用超级命令生成。",
+            "x-ifind-type": "not declared or differs across operations"
+          }
+        },
         "required": [
-          "errorcode"
+          "codes",
+          "indipara"
         ]
       },
-      "sources": [
-        "official_pdf"
-      ]
-    },
-    "get_thscode": {
-      "description": "把行情代码或简称转换成同花顺证券代码。",
-      "body": {
+      "response": {
         "type": "object",
+        "additionalProperties": true,
         "properties": {
-          "seccode": {
-            "type": "string",
-            "description": "原行情代码。"
+          "dataVol": {
+            "description": "数据量；返回当前命令消耗的数据量",
+            "x-ifind-type": "not declared or differs across operations"
           },
-          "secname": {
-            "type": "string",
-            "description": "原证券简称。"
+          "datatype": {
+            "description": "指标格式；返回获取数据的指标格式",
+            "x-ifind-type": "not declared or differs across operations"
           },
-          "functionpara": {
-            "type": "object",
-            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+          "errmsg": {
+            "description": "错误信息；若 errorcode返回非空，此处会返回具体的错误信息",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errorcode": {
+            "description": "错误 ID；代码运行错误码， errorcode =0表示代码运行正常。若为其他则需查找错误原因",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "inputParams": {
+            "description": "输入参数；返回输入的参数",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "perf": {
+            "description": "处理时间；返回请求命令整体耗时（ ms）",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "tables": {
+            "description": "结构体；返回内容包括thscode、table （具体的数据内容）等",
+            "x-ifind-type": "not declared or differs across operations"
           }
-        },
-        "additionalProperties": true
-      },
-      "sources": [
-        "official_pdf"
-      ]
-    },
-    "get_trade_dates": {
-      "description": "查询交易日、日历日或日期偏移。日期偏移在 functionpara 传 offset、output 等。",
-      "body": {
-        "type": "object",
-        "properties": {
-          "marketcode": {
-            "type": "string",
-            "description": "同花顺交易所代码，例如 212001。"
-          },
-          "functionpara": {
-            "type": "object",
-            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
-          },
-          "startdate": {
-            "type": "string",
-            "description": "iFinD 官方日期或时点参数。"
-          },
-          "enddate": {
-            "type": "string",
-            "description": "iFinD 官方日期或时点参数。"
-          }
-        },
-        "additionalProperties": true
-      },
-      "sources": [
-        "official_pdf",
-        "examples"
-      ]
-    },
-    "high_frequency": {
-      "description": "查询日内或历史高频序列。",
-      "body": {
-        "type": "object",
-        "properties": {
-          "codes": {
-            "type": "string",
-            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
-          },
-          "indicators": {
-            "type": "string",
-            "description": "逗号分隔的指标 ID，保持官方拼写。"
-          },
-          "starttime": {
-            "type": "string",
-            "description": "iFinD 官方日期或时点参数。"
-          },
-          "endtime": {
-            "type": "string",
-            "description": "iFinD 官方日期或时点参数。"
-          },
-          "functionpara": {
-            "type": "object",
-            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
-          }
-        },
-        "additionalProperties": true
+        }
       },
       "sources": [
         "official_pdf",
         "examples",
         "web_manual"
-      ]
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 3,
+          "section": "基础数据"
+        },
+        {
+          "source": "web_manual",
+          "section": "基础数据：THS_BD",
+          "anchor": "基础数据-ths-bd"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 2,
+        "response_fields": 7
+      }
     },
-    "portfolio_manage": {
-      "description": "操作 iFinD PMS 投资组合台账；包含查询及明确确认后的台账变更，不提交券商订单。",
+    "cmd_history_quotation": {
+      "description": "历史行情",
       "body": {
         "type": "object",
+        "additionalProperties": true,
         "properties": {
-          "func": {
-            "type": "string",
-            "description": "iFinD 组合管理功能编码。",
-            "enum": [
-              "cashacs",
-              "deal",
-              "fileimport",
-              "importf",
-              "newportf",
-              "query_commit",
-              "query_exchange_records",
-              "query_overview",
-              "query_perform",
-              "query_positions",
-              "query_risk_profits"
-            ]
+          "codes": {
+            "description": "半角逗号分隔的所有代码",
+            "type": "string"
           },
-          "name": {
-            "type": "string",
-            "description": "PMS 组合名称。"
-          },
-          "group": {
-            "type": "integer",
-            "description": "PMS 组合分组 ID。"
-          },
-          "portfid": {
-            "type": "integer",
-            "description": "PMS 组合 ID。"
+          "enddate": {
+            "description": "结束日期，支持\"YYYYMMDD\"\"YYYY-MM- DD\"\"YYYY/MM/DD\"三种日期格式",
+            "type": "string"
           },
           "functionpara": {
-            "type": "object",
-            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+            "description": "key-value格式。所有key均取默认时， functionpara省略。",
+            "type": "object"
           },
-          "importdata": {
-            "type": "array",
-            "description": "按 iFinD 文档传递。",
-            "items": {}
+          "indicators": {
+            "description": "半角逗号分隔的所有指标",
+            "type": "string"
           },
-          "outputpara": {
-            "type": "string",
-            "description": "官方输出字段串。"
+          "startdate": {
+            "description": "开始日期，支持\"YYYYMMDD\"\"YYYY-MM- DD\"\"YYYY/MM/DD\"三种日期格式",
+            "type": "string"
           }
         },
+        "required": [
+          "codes",
+          "enddate",
+          "indicators",
+          "startdate"
+        ]
+      },
+      "response": {
+        "type": "object",
         "additionalProperties": true,
+        "properties": {
+          "dataVol": {
+            "description": "数据量；返回当前命令消耗的数据量",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "datatype": {
+            "description": "指标格式；返回获取数据的指标格式",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errmsg": {
+            "description": "错误信息；若 errorcode返回非空，此处会返回具体的错误信息",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errorcode": {
+            "description": "错误 ID；代码运行错误码， errorcode =0表示代码运行正常。若为其他则需查找错误原因",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "inputParams": {
+            "description": "输入参数；返回输入的参数",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "perf": {
+            "description": "处理时间；返回请求命令整体耗时（ ms）",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "tables": {
+            "description": "结构体；返回内容包括thscode、table （具体的数据内容）等",
+            "x-ifind-type": "not declared or differs across operations"
+          }
+        }
+      },
+      "sources": [
+        "official_pdf",
+        "examples",
+        "web_manual"
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 6,
+          "section": "历史行情"
+        },
+        {
+          "source": "web_manual",
+          "section": "历史行情：THS_HQ",
+          "anchor": "历史行情-ths-hq"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 5,
+        "response_fields": 7
+      }
+    },
+    "data_pool": {
+      "description": "专题报表函数",
+      "body": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "functionpara": {
+            "description": "key-value的参数， key按照过去的指 标名称",
+            "type": "object"
+          },
+          "outputpara": {
+            "description": "半角逗号分隔的Y/N来控制是否显示 该字段",
+            "type": "string"
+          },
+          "reportname": {
+            "x-ifind-type": "not declared or differs across operations"
+          }
+        },
+        "required": [
+          "functionpara",
+          "outputpara",
+          "reportname"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "dataVol": {
+            "description": "数据量；返回当前命令消耗的数据量",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "datatype": {
+            "description": "指标格式；报表函数暂为空，忽略",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "descrs": {
+            "description": "输出信息；如：'name': 'p03291_f001', 'type': 'DT_DATE', 'attrs': []",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errmsg": {
+            "description": "错误信息；若 errorcode返回非空，此处会返回具体的错误信息",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errorcode": {
+            "description": "错误 ID；代码运行错误码， errorcode =0表示代码运行正常。若为其他则需查找错误原因",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "inputParams": {
+            "description": "输入参数；报表函数暂为空，忽略",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "outParams": {
+            "description": "输出指标；返回报表指标与中文名称，如： 'p03291_f002': '同花顺代码'",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "perf": {
+            "description": "处理时间；返回请求命令整体耗时（ ms）",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "tables": {
+            "description": "结构体；返回内容包括p03341_f001、p03341_f002 （具体的数据内容）等",
+            "x-ifind-type": "not declared or differs across operations"
+          }
+        }
+      },
+      "sources": [
+        "official_pdf",
+        "examples"
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 17,
+          "section": "专题报表函数"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 3,
+        "response_fields": 9
+      }
+    },
+    "date_sequence": {
+      "description": "日期序列",
+      "body": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "codes": {
+            "description": "半角逗号分隔的所有代码",
+            "type": "string"
+          },
+          "enddate": {
+            "description": "结束日期，支持\"YYYYMMDD\"\"YYYY-MM-DD\"\"YYYY/MM/DD\"三 种日期格式",
+            "type": "string"
+          },
+          "functionpara": {
+            "description": "key-value格式。所有key均取默认时， functionpara省略。",
+            "type": "object",
+            "properties": {
+              "Days": {
+                "description": "日期类型；Tradedays-交易日 Alldays-日历日",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "Fill": {
+                "description": "非交易间隔处理；Previous-沿用之前数据 Blank-空值",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "Interval": {
+                "description": "时间周期；D-日 W-周 M-月 Q-季 S-半年 Y-年",
+                "x-ifind-type": "not declared or differs across operations"
+              }
+            },
+            "additionalProperties": true
+          },
+          "indipara": {
+            "description": "各个指标及其相关参数， indicator代表指标英文名， indiparams 代表该指标的用户层的参数， otherparams代表用户无需知晓但 传输给服务端所需的其他参数。 otherparams中sys用来标记服务 端所需的name中为True的参数。推荐使用Windows超级命令生 成。",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "startdate": {
+            "description": "开始日期，支持\"YYYYMMDD\"\"YYYY-MM-DD\"\"YYYY/MM/DD\"三 种日期格式",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codes",
+          "enddate",
+          "indipara",
+          "startdate"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "dataVol": {
+            "description": "数据量；返回当前命令消耗的数据量",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "datatype": {
+            "description": "指标格式；返回获取数据的指标格式",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errmsg": {
+            "description": "错误信息；若 errorcode返回非空，此处会返回具体的错误信息",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errorcode": {
+            "description": "错误 ID；代码运行错误码， errorcode =0表示代码运行正常。若为其他则需查找错误原因",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "inputParams": {
+            "description": "输入参数；返回输入的参数",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "perf": {
+            "description": "处理时间；返回请求命令整体耗时（ ms）",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "tables": {
+            "description": "结构体；返回内容包括thscode、table （具体的数据内容）等",
+            "x-ifind-type": "not declared or differs across operations"
+          }
+        }
+      },
+      "sources": [
+        "official_pdf",
+        "examples",
+        "web_manual"
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 4,
+          "section": "日期序列"
+        },
+        {
+          "source": "web_manual",
+          "section": "日期序列：THS_DS",
+          "anchor": "日期序列-ths-ds"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 5,
+        "response_fields": 7
+      }
+    },
+    "edb_service": {
+      "description": "经济数据库(EDB)",
+      "body": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "enddate": {
+            "description": "结束日期，支持\"YYYYMMDD\"\"YYYY-MM- DD\"\"YYYY/MM/DD\"三种日期格式",
+            "type": "string"
+          },
+          "functionpara": {
+            "description": "key-value格式,省略时不进行更新时间筛选。两个时间 控件更新起始时间（ startrtime ）和更新结束时间 （end rtime ），不勾选时省略",
+            "type": "object"
+          },
+          "indicators": {
+            "description": "半角逗号分隔的所有指标，宏观指标过多，推荐使用 Windows超级命令生成。",
+            "type": "string"
+          },
+          "startdate": {
+            "description": "开始日期，支持\"YYYYMMDD\"\"YYYY-MM- DD\"\"YYYY/MM/DD\"三种时间格式",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enddate",
+          "indicators",
+          "startdate"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "dataVol": {
+            "description": "数据量；返回当前命令消耗的数据量",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "datatype": {
+            "description": "指标格式；返回获取数据的指标格式",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errmsg": {
+            "description": "错误信息；若 errorcode返回非空，此处会返回具体的错误信息",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errorcode": {
+            "description": "错误 ID；代码运行错误码， errorcode =0表示代码运行正常。若为其他则需查找错误原因",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "inputParams": {
+            "description": "输入参数；返回输入的参数",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "perf": {
+            "description": "处理时间；返回请求命令整体耗时（ ms）",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "tables": {
+            "description": "结构体；返回内容包括 ID、time 等",
+            "x-ifind-type": "not declared or differs across operations"
+          }
+        }
+      },
+      "sources": [
+        "official_pdf",
+        "examples",
+        "web_manual"
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 17,
+          "section": "经济数据库(EDB)"
+        },
+        {
+          "source": "web_manual",
+          "section": "EDB 数据：THS_EDB",
+          "anchor": "edb-数据-ths-edb"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 4,
+        "response_fields": 7
+      }
+    },
+    "final_fund_valuation": {
+      "description": "基金实时估值(日)",
+      "body": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "codes": {
+            "description": "半角逗号分隔的所有代码",
+            "type": "string"
+          },
+          "functionpara": {
+            "description": "key-value的参数，包括开始日期 beginDate ，截 止日期endDate",
+            "type": "object"
+          },
+          "outputpara": {
+            "description": "半角逗号分隔的Y/N来控制是否显示该字段",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codes",
+          "functionpara",
+          "outputpara"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "sources": [
+        "official_pdf"
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 30,
+          "section": "基金实时估值(日)"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 3,
+        "response_fields": 0
+      }
+    },
+    "fund_valuation": {
+      "description": "基金实时估值(分钟)",
+      "body": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "codes": {
+            "description": "半角逗号分隔的所有代码",
+            "type": "string"
+          },
+          "functionpara": {
+            "description": "key-value的参数",
+            "type": "object"
+          },
+          "outputpara": {
+            "description": "半角逗号分隔的Y/N来控制 是否显示该字段",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codes",
+          "functionpara",
+          "outputpara"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "dataVol": {
+            "description": "数据量；返回当前命令消耗的数据量",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "datatype": {
+            "description": "指标格式；返回获取数据的指标格式",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errmsg": {
+            "description": "错误信息；若 errorcode返回非空，此处会返回具体的错误信息",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errorcode": {
+            "description": "错误 ID；代码运行错误码， errorcode =0表示代码运行正常。若为其他则需查找错误原因",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "inputParams": {
+            "description": "输入参数；基金实时估值函数暂为空，忽略",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "perf": {
+            "description": "处理时间；返回请求命令整体耗时（ ms）",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "tables": {
+            "description": "结构体；包括基金实时估值、估值涨跌幅、 30日平均偏差等",
+            "x-ifind-type": "not declared or differs across operations"
+          }
+        }
+      },
+      "sources": [
+        "official_pdf",
+        "web_manual"
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 29,
+          "section": "基金实时估值(分钟)"
+        },
+        {
+          "source": "web_manual",
+          "section": "基金实时估值：THS_realTimeValuation",
+          "anchor": "基金实时估值-ths-realtimevaluation"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 3,
+        "response_fields": 7
+      }
+    },
+    "get_access_token": {
+      "description": "获取当前有效的access_token",
+      "body": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "sources": [
+        "official_pdf",
+        "examples"
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 2,
+          "section": "获取当前有效的access_token"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 0,
+        "response_fields": 0
+      }
+    },
+    "get_data_volume": {
+      "description": "数据量查询",
+      "body": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "sources": [
+        "official_pdf"
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 34,
+          "section": "数据量查询"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 0,
+        "response_fields": 0
+      }
+    },
+    "get_error_message": {
+      "description": "错误信息查询",
+      "body": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "sources": [
+        "official_pdf"
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 34,
+          "section": "错误信息查询"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 0,
+        "response_fields": 0
+      }
+    },
+    "get_thscode": {
+      "description": "证券代码证券简称转同花顺代码",
+      "body": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "官方表未区分请求的字段层级；字段说明仅供参考，不作为顶层必填约束。",
+        "x-ifind-documented-fields": {
+          "isexact": {
+            "description": "0 ，1",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "market": {
+            "description": "市场",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "mode": {
+            "description": "seccode/secname",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "seccode": {
+            "description": "行情代码/简称",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "secname": {
+            "description": "行情代码/简称",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "sectype": {
+            "description": "证券类型",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "tradestatus": {
+            "description": "0 ，1 ，2",
+            "x-ifind-type": "not declared or differs across operations"
+          }
+        }
+      },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "sources": [
+        "official_pdf"
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 34,
+          "section": "证券代码证券简称转同花顺代码"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 7,
+        "response_fields": 0
+      }
+    },
+    "get_trade_dates": {
+      "description": "日期查询函数 / 日期偏移函数",
+      "body": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "enddate": {
+            "description": "结束日期，支持\"YYYYMMDD\"\"YYYY-MM-DD\"\"YYYY/MM/DD\"三种日 期格式",
+            "type": "string"
+          },
+          "functionpara": {
+            "description": "key-value的参数",
+            "type": "object",
+            "properties": {
+              "dateFormat": {
+                "description": "日期格式；字符串；不可省略",
+                "type": "string"
+              },
+              "dateType": {
+                "description": "日期类型；字符串；不可省略",
+                "type": "string"
+              },
+              "offset": {
+                "description": "前推后退；字符串；不可省略",
+                "type": "string"
+              },
+              "output": {
+                "description": "输出选项；字符串；不可省略",
+                "type": "string"
+              },
+              "period": {
+                "description": "时间周期；字符串；不可省略",
+                "type": "string"
+              },
+              "period num": {
+                "description": "时间周期内；字符串；可省略",
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          },
+          "marketcode": {
+            "description": "见下方说明 / 见日期查询函数说明",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "startdate": {
+            "description": "开始日期，支持\"YYYYMMDD\"\"YYYY-MM-DD\"\"YYYY/MM/DD\"三种时 间格式 / 基准日期，支持\"YYYYMMDD\"\"YYYY-MM-DD\"\"YYYY/MM/DD\"三种时 间格式",
+            "type": "string"
+          }
+        },
+        "required": [
+          "functionpara",
+          "marketcode",
+          "startdate"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "sources": [
+        "official_pdf",
+        "examples"
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 31,
+          "section": "日期查询函数"
+        },
+        {
+          "source": "official_pdf",
+          "pdf_page": 33,
+          "section": "日期偏移函数"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 4,
+        "response_fields": 0
+      }
+    },
+    "high_frequency": {
+      "description": "高频序列",
+      "body": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "codes": {
+            "description": "半角逗号分隔的所有代码",
+            "type": "string"
+          },
+          "endtime": {
+            "description": "结束日期，支持\"YYYYMMDD HH:mm:ss\"\"YYYY-MM-DD HH:mm:ss\"\"YYYY/MM/DD HH:mm:ss\"三种日期格式",
+            "type": "string"
+          },
+          "functionpara": {
+            "description": "key-value格式。所有key均取默认时， functionpara省略。技术 指标额外在calculate生成，生成规则见下文。",
+            "type": "object"
+          },
+          "indicators": {
+            "description": "半角逗号分隔所有指标",
+            "type": "string"
+          },
+          "starttime": {
+            "description": "开始日期，支持\"YYYYMMDD HH:mm:ss\"\"YYYY-MM-DD HH:mm:ss\"\"YYYY/MM/DD HH:mm:ss\"三种时间格式",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codes",
+          "endtime",
+          "indicators",
+          "starttime"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "dataVol": {
+            "description": "数据量；返回当前命令消耗的数据量",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "datatype": {
+            "description": "指标格式；返回获取数据的指标格式",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errmsg": {
+            "description": "错误信息；若 errorcode返回非空，此处会返回具体的错误信息",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errorcode": {
+            "description": "错误 ID；代码运行错误码， errorcode =0表示代码运行正常。若为其他则需查找错误原因",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "inputParams": {
+            "description": "输入参数；返回输入的参数",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "perf": {
+            "description": "处理时间；返回请求命令整体耗时（ ms）",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "tables": {
+            "description": "结构体；返回内容包括thscode、table （具体的数据内容）等",
+            "x-ifind-type": "not declared or differs across operations"
+          }
+        }
+      },
+      "sources": [
+        "official_pdf",
+        "examples",
+        "web_manual"
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 8,
+          "section": "高频序列"
+        },
+        {
+          "source": "web_manual",
+          "section": "高频序列：THS_HF",
+          "anchor": "高频序列-ths-hf"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 5,
+        "response_fields": 7
+      }
+    },
+    "portfolio_manage": {
+      "description": "组合新建 / 模板导入 / 文件导入 / 状态查询 / 现金存取 / 普通交易 / 交易流水 / 组合监控 / 持仓分析 / 绩效指标 / 风险指标",
+      "body": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "content": {
+            "description": "组合内容；二维表",
+            "type": "array"
+          },
+          "date": {
+            "description": "日期；适用于当日实时， \"date\": \"2020-06-02\" ；",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "enddate": {
+            "description": "结束时间 / 结束日期；开始日期适用于区间\"enddate\": \"2020-06-02\" / 结束日期",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "file": {
+            "description": "组合文件；文件对象",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "func": {
+            "description": "功能名称 / 功能名称；importf / 功能名称；file import / 功能名称；cashacs / 功能名称；deal / 功能名称；query_exchange_records / 功能名称；query_overview / 功能名称；query_ positions / 功能名称；query_perform / 功能名称；query_risk_profits",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "functionpara": {
+            "description": "功能参数",
+            "type": "object",
+            "properties": {
+              "acesscls": {
+                "description": "存取类型；存入-不计入收益： 101 ；取出-不计入收益： 102",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "amount": {
+                "description": "现金数额；不能省略",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "benchmark": {
+                "description": "计算基准；不能省略",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "bonus": {
+                "description": "分红方式；适用基金，现金分红： 1 ；红利再投资：2",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "codeName": {
+                "description": "标的名称；不能省略",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "currency": {
+                "description": "结算货币；不能省略",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "cycle": {
+                "description": "周期；当日实时:rquota 日:day 周:week 月:month 半年:halfYear 年:year / 数据频率；日:day;周:week;月:month;季:season;年:year",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "direct": {
+                "description": "交易方向；买入： buy ；卖出： sell",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "fee": {
+                "description": "费用；不能省略",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "feep": {
+                "description": "费率；不能省略",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "keyword": {
+                "description": "关键字；默认为空",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "marketCode": {
+                "description": "交易市场；不能省略",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "penetrate": {
+                "description": "是否穿透；不穿透： false ；穿透： true",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "pfclass": {
+                "description": "业绩类型；业绩表现： perform 净资产： nasset 组合净值： utnv",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "price": {
+                "description": "成交价格；不能省略",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "rate": {
+                "description": "汇率；不能省略",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "securityType": {
+                "description": "标的类型；不能省略",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "thscode": {
+                "description": "行情代码；不能省略",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "volume": {
+                "description": "成交数量；不能省略",
+                "x-ifind-type": "not declared or differs across operations"
+              }
+            },
+            "additionalProperties": true
+          },
+          "group": {
+            "description": "所属分组",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "indicators": {
+            "description": "指标",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "jobid": {
+            "description": "组合文件；文件导入后返回",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "name": {
+            "description": "组合名称",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "performbm": {
+            "description": "业绩基准，基准代码和 / 业绩基准",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "portfid": {
+            "description": "组合ID",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "startdate": {
+            "description": "开始时间 / 开始日期；开始日期适用于区间\"startdate\": \"2020-06-02\" / 开始日期",
+            "x-ifind-type": "not declared or differs across operations"
+          }
+        },
         "required": [
           "func"
         ]
       },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
       "sources": [
         "official_pdf"
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 18,
+          "section": "组合新建"
+        },
+        {
+          "source": "official_pdf",
+          "pdf_page": 19,
+          "section": "模板导入"
+        },
+        {
+          "source": "official_pdf",
+          "pdf_page": 20,
+          "section": "文件导入"
+        },
+        {
+          "source": "official_pdf",
+          "pdf_page": 21,
+          "section": "状态查询"
+        },
+        {
+          "source": "official_pdf",
+          "pdf_page": 21,
+          "section": "现金存取"
+        },
+        {
+          "source": "official_pdf",
+          "pdf_page": 22,
+          "section": "普通交易"
+        },
+        {
+          "source": "official_pdf",
+          "pdf_page": 23,
+          "section": "交易流水"
+        },
+        {
+          "source": "official_pdf",
+          "pdf_page": 24,
+          "section": "组合监控"
+        },
+        {
+          "source": "official_pdf",
+          "pdf_page": 25,
+          "section": "持仓分析"
+        },
+        {
+          "source": "official_pdf",
+          "pdf_page": 26,
+          "section": "绩效指标"
+        },
+        {
+          "source": "official_pdf",
+          "pdf_page": 27,
+          "section": "风险指标"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 13,
+        "response_fields": 0
+      },
+      "documented_selectors": [
+        "cashacs",
+        "deal",
+        "importf",
+        "query_exchange_records",
+        "query_overview",
+        "query_perform",
+        "query_risk_profits"
       ]
     },
     "real_time_quotation": {
-      "description": "查询实时行情。",
+      "description": "实时行情",
       "body": {
         "type": "object",
+        "additionalProperties": true,
         "properties": {
           "codes": {
-            "type": "string",
-            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
+            "description": "半角逗号分隔的所有代码",
+            "type": "string"
+          },
+          "functionpara": {
+            "description": "key-value格式。仅包含债券报价方式（pricetype ）控件失效 时，不生成，否则生成。",
+            "type": "object"
           },
           "indicators": {
-            "type": "string",
-            "description": "逗号分隔的指标 ID，保持官方拼写。"
+            "description": "半角逗号分隔的所有指标",
+            "type": "string"
           }
         },
-        "additionalProperties": true,
         "required": [
           "codes",
           "indicators"
         ]
       },
-      "sources": [
-        "official_pdf",
-        "examples",
-        "web_manual"
-      ]
-    },
-    "report_query": {
-      "description": "查询证券公告；返回公告元数据及原文链接。",
-      "body": {
+      "response": {
         "type": "object",
+        "additionalProperties": true,
         "properties": {
-          "codes": {
-            "type": "string",
-            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
+          "dataVol": {
+            "description": "数据量；返回当前命令消耗的数据量",
+            "x-ifind-type": "not declared or differs across operations"
           },
-          "functionpara": {
-            "type": "object",
-            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+          "datatype": {
+            "description": "指标格式；返回获取数据的指标格式",
+            "x-ifind-type": "not declared or differs across operations"
           },
-          "beginrDate": {
-            "type": "string",
-            "description": "iFinD 官方日期或时点参数。"
+          "errmsg": {
+            "description": "错误信息；若 errorcode返回非空，此处会返回具体的错误信息",
+            "x-ifind-type": "not declared or differs across operations"
           },
-          "endrDate": {
-            "type": "string",
-            "description": "iFinD 官方日期或时点参数。"
+          "errorcode": {
+            "description": "错误 ID；代码运行错误码， errorcode =0表示代码运行正常。若为其他则需查找错误原因",
+            "x-ifind-type": "not declared or differs across operations"
           },
-          "outputpara": {
-            "type": "string",
-            "description": "官方输出字段串。"
+          "inputParams": {
+            "description": "输入参数；返回输入的参数",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "perf": {
+            "description": "处理时间；返回请求命令整体耗时（ ms）",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "tables": {
+            "description": "结构体；返回内容包括thscode、table （具体的数据内容）等",
+            "x-ifind-type": "not declared or differs across operations"
           }
-        },
-        "additionalProperties": true
+        }
       },
       "sources": [
         "official_pdf",
         "examples",
         "web_manual"
-      ]
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 13,
+          "section": "实时行情"
+        },
+        {
+          "source": "web_manual",
+          "section": "实时行情：THS_RQ",
+          "anchor": "实时行情-ths-rq"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 3,
+        "response_fields": 7
+      }
     },
-    "smart_stock_picking": {
-      "description": "按问财语句查找证券。",
+    "report_query": {
+      "description": "公告查询",
       "body": {
         "type": "object",
+        "additionalProperties": true,
         "properties": {
-          "searchstring": {
-            "type": "string",
-            "description": "问财自然语言查询表达式。"
+          "codes": {
+            "description": "半角逗号分隔的所有代码，如参数内容为空下面functionpara 中mode参数板块必填",
+            "type": "string"
           },
-          "searchtype": {
-            "type": "string",
-            "description": "iFinD 问财品类代码。"
+          "functionpara": {
+            "description": "key-value格式。所有key均取默认时， functionpara省略。",
+            "type": "object",
+            "properties": {
+              "beginrDate": {
+                "description": "公告开始；根据公告开始日期筛选",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "keyWord": {
+                "description": "标题关键；根据公告标题关键词筛选",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "mode": {
+                "description": "提取方式；allAStock-全部A股，allBond-全部债券 等按照证券",
+                "x-ifind-type": "not declared or differs across operations"
+              },
+              "reportType": {
+                "description": "公告类型；903-全部； 901002004-上市公告书 等",
+                "x-ifind-type": "not declared or differs across operations"
+              }
+            },
+            "additionalProperties": true
+          },
+          "outputpara": {
+            "description": "输出指标",
+            "x-ifind-type": "not declared or differs across operations"
           }
         },
+        "required": [
+          "codes",
+          "outputpara"
+        ]
+      },
+      "response": {
+        "type": "object",
         "additionalProperties": true,
+        "properties": {
+          "dataVol": {
+            "description": "数据量；返回当前命令消耗的数据量",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "datatype": {
+            "description": "指标格式；返回获取数据的指标格式，目前本函数返回为空",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errmsg": {
+            "description": "错误信息；若 errorcode返回非空，此处会返回具体的错误信息",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errorcode": {
+            "description": "错误 ID；代码运行错误码， errorcode =0表示代码运行正常。若为其他则需查找错误原因",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "inputParams": {
+            "description": "输入参数；返回输入的参数，目前本函数返回为空",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "perf": {
+            "description": "处理时间；返回请求命令整体耗时（ ms）",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "tables": {
+            "description": "结构体；返回内容包括thscode、reportDate等outputpara选择返回的指标",
+            "x-ifind-type": "not declared or differs across operations"
+          }
+        }
+      },
+      "sources": [
+        "official_pdf",
+        "examples",
+        "web_manual"
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 35,
+          "section": "公告查询"
+        },
+        {
+          "source": "web_manual",
+          "section": "公告查询：THS_ReportQuery",
+          "anchor": "公告查询-ths-reportquery"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 3,
+        "response_fields": 7
+      }
+    },
+    "smart_stock_picking": {
+      "description": "智能选股",
+      "body": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "searchstring": {
+            "description": "搜索关键词",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "searchtype": {
+            "description": "搜索类别",
+            "x-ifind-type": "not declared or differs across operations"
+          }
+        },
         "required": [
           "searchstring",
           "searchtype"
         ]
       },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "dataVol": {
+            "description": "数据量；返回当前命令消耗的数据量",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "datatype": {
+            "description": "指标格式；返回获取数据的指标格式",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errmsg": {
+            "description": "错误信息；若 errorcode返回非空，此处会返回具体的错误信息",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "errorcode": {
+            "description": "错误 ID；代码运行错误码， errorcode =0表示代码运行正常。若为其他则需查找错误原因",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "inputParams": {
+            "description": "输入参数；返回输入的参数",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "perf": {
+            "description": "处理时间；返回请求命令整体耗时（ ms）",
+            "x-ifind-type": "not declared or differs across operations"
+          },
+          "tables": {
+            "description": "结构体；返回内容包括 ID、time 等",
+            "x-ifind-type": "not declared or differs across operations"
+          }
+        }
+      },
       "sources": [
         "official_pdf",
         "examples",
         "web_manual"
-      ]
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 28,
+          "section": "智能选股"
+        },
+        {
+          "source": "web_manual",
+          "section": "智能选股：THS_WCQuery",
+          "anchor": "智能选股-ths-wcquery"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 2,
+        "response_fields": 7
+      }
     },
     "snap_shot": {
-      "description": "查询指定时间范围的日内快照（tick）。",
+      "description": "日内快照：THS_SS：获取对应证券品种的日内和历史的快照和盘口数据。",
       "body": {
         "type": "object",
-        "properties": {
-          "codes": {
-            "type": "string",
-            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
-          },
-          "indicators": {
-            "type": "string",
-            "description": "逗号分隔的指标 ID，保持官方拼写。"
-          },
-          "starttime": {
-            "type": "string",
-            "description": "iFinD 官方日期或时点参数。"
-          },
-          "endtime": {
-            "type": "string",
-            "description": "iFinD 官方日期或时点参数。"
-          },
-          "functionpara": {
-            "type": "object",
-            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
-          }
-        },
-        "additionalProperties": true
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
       },
       "sources": [
         "examples",
         "web_manual"
-      ]
+      ],
+      "provenance": [
+        {
+          "source": "web_manual",
+          "section": "日内快照：THS_SS",
+          "anchor": "日内快照-ths-ss"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 0,
+        "response_fields": 0
+      }
     },
     "update_access_token": {
-      "description": "强制换发访问凭证，会使其他客户端现有 access_token 失效。仅在用户明确确认后调用；不会返回凭证。",
+      "description": "获取一个新的access_token",
       "body": {
         "type": "object",
-        "properties": {},
-        "additionalProperties": true
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "response": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
       },
       "sources": [
         "official_pdf"
-      ]
+      ],
+      "provenance": [
+        {
+          "source": "official_pdf",
+          "pdf_page": 2,
+          "section": "获取一个新的access_token"
+        }
+      ],
+      "coverage": {
+        "description": true,
+        "request_fields": 0,
+        "response_fields": 0
+      }
     }
   }
 }
