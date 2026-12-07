@@ -12,9 +12,11 @@ from urllib.parse import quote
 image = sys.argv[1]
 root = Path(__file__).resolve().parents[1]
 version = (root / "VERSION").read_text().strip()
-skill_http = run_path(str(root / "skill_http_catalog.py"))
-routes = (set(json.loads((root / "catalog.json").read_text())["routes"])
-          | set(skill_http["SKILL_ROUTES"]) | set(skill_http["SKILL_DATA_ROUTES"]))
+catalog = json.loads((root / "catalog.json").read_text())
+routes = set(catalog["routes"])
+if "official_skill" not in catalog["sources"]:
+    skill_http = run_path(str(root / "skill_http_catalog.py"))
+    routes.update(skill_http["SKILL_ROUTES"], skill_http["SKILL_DATA_ROUTES"])
 bundle = json.loads((root / "bundled-skills.json").read_text())
 skill_root = "skill://ifind-http-mcp/ifind-data-api/"
 skill_uri = skill_root + "SKILL.md"
@@ -71,6 +73,7 @@ tools = {tool["name"]: tool for tool in replies[2]["tools"]}
 for tool in tools.values():
     assert tool["inputSchema"]["type"] == "object"
     assert tool["outputSchema"]["type"] == "object"
-assert "ifind_get_skill_guide" in tools["ifind_real_time_quotation"]["description"]
+for name in routes:
+    assert "ifind_get_skill_guide" in tools["ifind_" + name]["description"]
 assert set(tools) == {"ifind_" + route for route in routes} | {"ifind_read_result_page", "ifind_get_skill_guide"}
 print(f"MCP {version}: {len(tools)} tools and {len(manifest)} verified skill files")

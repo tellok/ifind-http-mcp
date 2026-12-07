@@ -279,7 +279,7 @@ def compile_catalog(pdf_text, html_text, examples):
             body["x-ifind-documented-fields"] = body.pop("properties")
         response = {"type": "object", "additionalProperties": True,
                     "properties": {k: merge_property(v) for k, v in sorted(outputs.items())}}
-        routes[n] = {"description": desc or n, "body": body, "response": response,
+        routes[n] = {"description": desc or f"调用同花顺公开 HTTP 资料中的 {n} 接口。", "body": body, "response": response,
                      "sources": [k for k, source in zip(SOURCES, found) if n in source],
                      "provenance": evidence,
                      "coverage": {"description": bool(desc), "request_fields": len(inputs), "response_fields": len(outputs)},
@@ -296,9 +296,10 @@ def main():
     ap.add_argument("out", type=Path)
     a = ap.parse_args()
     sources = zip(SOURCES, (a.manual_pdf, a.examples_html, a.web_manual_html))
-    routes = compile_catalog(a.manual_text.read_text(), a.web_manual_html.read_text(), a.examples_html.read_text())
-    if not routes or any(not r["coverage"]["description"] for r in routes.values()):
-        raise SystemExit("Official schema extraction failed: a route has no published heading.")
+    inputs = (a.manual_text.read_text(), a.web_manual_html.read_text(), a.examples_html.read_text())
+    if not all(URL_RE.search(source) for source in inputs):
+        raise SystemExit("An official HTTP source has no recognizable endpoints; keeping the previous published catalog.")
+    routes = compile_catalog(*inputs)
     data = {"sources": SOURCES, "sha256": {k: hashlib.sha256(p.read_bytes()).hexdigest() for k, p in sources},
             "routes": routes}
     a.out.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")

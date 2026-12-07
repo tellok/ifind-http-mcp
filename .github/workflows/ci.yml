@@ -13,10 +13,11 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils python3-yaml
-      - run: bash scripts/check_upstream.sh --write
-      - name: Bundle the official iFinD API Skill
-        run: /usr/bin/python3 -m scripts.bundle_skill
       - run: python3 -m unittest -v
+      - name: Generate the current HTTP catalog and Skill bundle
+        env:
+          IFIND_BUILD_PYTHON: /usr/bin/python3
+        run: bash scripts/check_upstream.sh --write
       - run: |
           docker build --build-arg "VERSION=$(cat VERSION)" -t ifind-http-mcp:test .
           python3 scripts/smoke_image.py ifind-http-mcp:test

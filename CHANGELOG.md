@@ -1,3 +1,8 @@
+## v0.7.0
+- Regenerate the active HTTP tool catalog from the current official documentation and Skill on every build.
+- Publish tested, content-addressed AMD64 and ARM64 snapshots automatically when the inputs change.
+- Preserve the existing write policy and require confirmation before submitting an unclassified new request.
+
 ## v0.6.1
 - Include the official Skill HTTP catalog module in the Docker build context.
 

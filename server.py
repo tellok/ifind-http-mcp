@@ -11,8 +11,12 @@ from skill_resources import (
     EXTENSION, GUIDE_INPUT, GUIDE_TOOL, GUIDANCE, SKILL_METHODS, SKILL_NAME, SkillBundle, cacheable,
 )
 CATALOG = json.loads(Path(__file__).with_name("catalog.json").read_text())
-ROUTES = {**CATALOG["routes"], **SKILL_DATA_ROUTES, **SKILL_ROUTES}
-SOURCES = {**CATALOG["sources"], "official_skill": SKILL_SOURCE}
+SOURCES = CATALOG["sources"]
+ROUTES = CATALOG["routes"]
+# Allow source-tree runs with the checked-in catalog fixture.
+if "official_skill" not in SOURCES:
+    SOURCES = {**SOURCES, "official_skill": SKILL_SOURCE}
+    ROUTES = {**ROUTES, **SKILL_DATA_ROUTES, **SKILL_ROUTES}
 VERSION = Path(__file__).with_name("VERSION").read_text().strip()
 BASE = "https://quantapi.51ifind.com/api/v1/"
 REFRESH_TOKEN_ENV = "ifind_api_refresh_token"
@@ -74,7 +78,7 @@ def enc(x):return json.dumps(x,ensure_ascii=False,allow_nan=False,separators=(",
 def upstream_url(name, route):
     if route.get("method") == "GET":
         return SKILL_API_BASE + route["endpoint"]
-    return BASE + name
+    return BASE + route.get("endpoint", name)
 
 
 def make_tools():
@@ -93,9 +97,9 @@ def make_tools():
         auth = n in ("get_access_token", "update_access_token")
         auxiliary = e.get("method") == "GET"
         if auxiliary:
-            if e["body"]["properties"]:
+            if e["body"]["properties"] or e["body"].get("additionalProperties"):
                 p["query"] = e["body"]
-            if e["body"]["required"]:
+            if e["body"].get("required"):
                 required.append("query")
         elif not auth:
             p["body"] = dict(e["body"])
@@ -199,7 +203,7 @@ class Client:
         method = route.get("method", "POST")
         url = upstream_url(endpoint, route)
         if method == "GET":
-            query = urlencode({key: enc(value) if isinstance(value, list) else value
+            query = urlencode({key: enc(value) if isinstance(value, (list, dict)) else value
                                for key, value in body.items()})
             if query:
                 url += "?" + query

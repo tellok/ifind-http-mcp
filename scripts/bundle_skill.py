@@ -1,5 +1,6 @@
 """Fetch and package the public iFinD API Skill for this build."""
 
+import argparse
 import ast
 import base64
 import hashlib
@@ -11,15 +12,12 @@ import stat
 from urllib import request
 from zipfile import ZipFile
 
-import yaml
-
 from generate_catalog import URL_RE as DATA_URL
 from skill_http_catalog import SKILL_API_BASE, SKILL_DATA_ROUTES, SKILL_ROUTES, SKILL_SOURCE
 from skill_resources import BUNDLE_PATH, SKILL_NAME, SkillBundle, valid_path
 
 SOURCE = SKILL_SOURCE
 SKILL_URL = re.compile(re.escape(SKILL_API_BASE) + r"([a-z][a-z0-9_]+)")
-MAIN_CATALOG = Path(__file__).resolve().parents[1] / "catalog.json"
 MAX_ARCHIVE_SIZE = 2 * 1024 * 1024
 MAX_EXPANDED_SIZE = 8 * 1024 * 1024
 MAX_FILES = 512
@@ -42,46 +40,106 @@ def download():
     return data
 
 
-def verify_http_coverage(files, main_routes):
-    """Audit both official HTTP namespaces without importing vendor scripts."""
-    discovered = {"request_skill_api": set(), "data_api_url": set()}
+# Established behavior stays separate from descriptions downloaded during the build.
+KNOWN_DATA_ROUTES = {
+    "basic_data_service", "cmd_history_quotation", "data_pool", "date_sequence", "edb_service",
+    "final_fund_valuation", "fund_valuation", "get_access_token", "get_data_volume",
+    "get_error_message", "get_thscode", "get_trade_dates", "high_frequency", "portfolio_manage",
+    "real_time_quotation", "report_query", "smart_stock_picking", "snap_shot", "update_access_token",
+}
+LOCAL_TOOL_NAMES = {"read_result_page", "get_skill_guide"}
+ENDPOINT = re.compile(r"[a-z][a-z0-9_]+")
+
+
+def discover_skill_routes(files):
+    """Read published HTTP URLs and literal SDK calls without executing vendor code."""
+    groups = {"request_skill_api": {}, "data_api_url": {}}
     for name, data in files.items():
         if not name.endswith((".py", ".md")):
             continue
         source = data.decode("utf-8-sig")
-        discovered["request_skill_api"].update(SKILL_URL.findall(source))
-        discovered["data_api_url"].update(DATA_URL.findall(source))
+        for group, pattern in (("request_skill_api", SKILL_URL), ("data_api_url", DATA_URL)):
+            for endpoint in pattern.findall(source):
+                groups[group].setdefault(endpoint, set()).add(name)
         if not name.endswith(".py"):
             continue
         for call in ast.walk(ast.parse(source, filename=name)):
             if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
                 continue
-            if call.func.id not in discovered:
+            if call.func.id not in groups:
                 continue
             if not call.args or not isinstance(call.args[0], ast.Constant) or not isinstance(call.args[0].value, str):
                 raise ValueError(f"Cannot audit a dynamic iFinD endpoint in {name}")
-            discovered[call.func.id].add(call.args[0].value)
+            endpoint = call.args[0].value
+            if not ENDPOINT.fullmatch(endpoint):
+                raise ValueError(f"Invalid iFinD endpoint in {name}")
+            groups[call.func.id].setdefault(endpoint, set()).add(name)
+    return groups["data_api_url"], groups["request_skill_api"]
 
-    helper_paths = {route["endpoint"] for route in SKILL_ROUTES.values()}
-    data_paths = set(main_routes) | set(SKILL_DATA_ROUTES)
-    missing_helpers = discovered["request_skill_api"] - helper_paths
-    stale_helpers = helper_paths - discovered["request_skill_api"]
-    missing_data = discovered["data_api_url"] - data_paths
-    stale_data = set(SKILL_DATA_ROUTES) - discovered["data_api_url"]
-    if missing_helpers or stale_helpers or missing_data or stale_data:
-        raise ValueError(
-            "Official iFinD Skill HTTP inventory changed "
-            f"(unmapped helpers: {sorted(missing_helpers)}, obsolete helpers: {sorted(stale_helpers)}, "
-            f"unmapped data endpoints: {sorted(missing_data)}, obsolete data endpoints: {sorted(stale_data)})"
-        )
-    for route in (*SKILL_ROUTES.values(), *SKILL_DATA_ROUTES.values()):
-        for source in route["provenance"]:
-            for key in ("file", "script"):
-                if key in source and source[key] not in files:
-                    raise ValueError(f"Official iFinD Skill reference missing: {source[key]}")
+
+def skill_route(endpoint, method, examples, files, details=None):
+    """Use a published overlay where possible, otherwise keep the provider body open."""
+    provenance = [{"source": "official_skill", "file": name} for name in sorted(examples)]
+    if details is None:
+        body = {"type": "object", "properties": {}, "additionalProperties": True}
+        return {
+            "description": f"调用同花顺官方 API Skill 中的 {endpoint} 接口。",
+            "endpoint": endpoint, "method": method, "body": body,
+            "response": {"type": "object", "additionalProperties": True},
+            "sources": ["official_skill"], "provenance": provenance,
+            "coverage": {"description": False, "request_fields": 0, "response_fields": 0},
+            "mutates": True,
+            **({"allow_text": True} if method == "GET" else {}),
+        }
+    listed = [ref for ref in details["provenance"]
+              if all(ref.get(field, "") in files for field in ("file", "script") if field in ref)]
+    represented = {value for ref in listed for field, value in ref.items() if field in ("file", "script")}
+    listed.extend(ref for ref in provenance if ref["file"] not in represented)
+    return {**details, "provenance": listed}
+
+
+def build_catalog(main, bundle):
+    files = {name: base64.b64decode(data, validate=True) for name, data in bundle["files"].items()}
+    skill_data, helpers = discover_skill_routes(files)
+    curated_helpers = {e["endpoint"]: (n, e) for n, e in SKILL_ROUTES.items()}
+    routes = {}
+    # Reserved public names are not reassigned if an unrelated upstream path collides.
+    unavailable = set(SKILL_ROUTES) | LOCAL_TOOL_NAMES
+    for endpoint in sorted(main["routes"].keys() | skill_data.keys()):
+        if endpoint in main["routes"]:
+            entry = main["routes"][endpoint].copy()
+            if endpoint not in KNOWN_DATA_ROUTES and endpoint not in SKILL_DATA_ROUTES:
+                entry["mutates"] = True
+            if endpoint in skill_data:
+                entry["sources"] = [*entry["sources"], "official_skill"]
+                entry["provenance"] = [*entry["provenance"], *(
+                    {"source": "official_skill", "file": name} for name in sorted(skill_data[endpoint])
+                )]
+        else:
+            entry = skill_route(endpoint, "POST", skill_data[endpoint], files, SKILL_DATA_ROUTES.get(endpoint))
+        key = endpoint
+        while key in routes or key in unavailable:
+            key = "data_" + key
+        if key != endpoint:
+            entry["endpoint"] = endpoint
+        routes[key] = entry
+    for endpoint, evidence in sorted(helpers.items()):
+        name, details = curated_helpers.get(endpoint, (None, None))
+        if name is None:
+            name = "skill_" + endpoint
+            while name in routes or name in unavailable:
+                name = "skill_" + name
+        routes[name] = skill_route(endpoint, "GET", evidence, files, details)
+    return {
+        "sources": {**main["sources"], "official_skill": SOURCE},
+        "sha256": {**main["sha256"], "official_skill": bundle["sha256"]},
+        "routes": routes,
+    }
 
 
 def package(archive):
+    import yaml
+
     paths = {}
     total = 0
     with ZipFile(io.BytesIO(archive)) as z:
@@ -120,13 +178,25 @@ def package(archive):
         "files": {name: base64.b64encode(data).decode("ascii") for name, data in paths.items()},
     }
     SkillBundle(bundle)
-    verify_http_coverage(paths, json.loads(MAIN_CATALOG.read_text())["routes"])
     return bundle
 
 
+def write_json(path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False, sort_keys=True) + "\n",
+                    encoding="utf-8")
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--main-catalog", type=Path)
+    parser.add_argument("--catalog-out", type=Path)
+    parser.add_argument("--bundle-out", type=Path, default=BUNDLE_PATH)
+    args = parser.parse_args()
+    if bool(args.main_catalog) != bool(args.catalog_out):
+        parser.error("--main-catalog and --catalog-out must be used together")
     bundle = package(download())
-    BUNDLE_PATH.write_text(json.dumps(bundle, ensure_ascii=False, allow_nan=False, sort_keys=True) + "\n",
-                           encoding="utf-8")
+    if args.main_catalog:
+        write_json(args.catalog_out, build_catalog(json.loads(args.main_catalog.read_text()), bundle))
+    write_json(args.bundle_out, bundle)
     print(f"Built {SKILL_NAME} {bundle['frontmatter']['metadata']['version']} "
           f"with {len(bundle['files'])} files and ZIP SHA-256 {bundle['sha256']}")

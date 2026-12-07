@@ -2,6 +2,8 @@ name: Publish iFinD HTTP MCP
 on:
   push:
     tags: ['v*']
+  schedule:
+    - cron: '17 19 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,25 +12,79 @@ concurrency:
   cancel-in-progress: false
 jobs:
   extract:
+    if: github.ref_type == 'tag' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      tag: ${{ steps.plan.outputs.tag }}
+      fingerprint: ${{ steps.plan.outputs.fingerprint }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils python3-yaml
-      - run: bash scripts/check_upstream.sh --write
-      - name: Bundle the official iFinD API Skill
-        run: /usr/bin/python3 -m scripts.bundle_skill
+      - name: Generate the current HTTP catalog and Skill bundle
+        env:
+          IFIND_BUILD_PYTHON: /usr/bin/python3
+        run: bash scripts/check_upstream.sh --write
+      - name: Check whether these inputs are already published
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(cat VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          fingerprint=$(python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          catalog = json.loads(Path("catalog.json").read_text())
+          bundle = json.loads(Path("bundled-skills.json").read_text())
+          inputs = {
+              "revision": os.environ["GITHUB_SHA"],
+              "routes": catalog["routes"],
+              "skill": {key: bundle[key] for key in ("frontmatter", "files")},
+          }
+          print(hashlib.sha256(json.dumps(inputs, sort_keys=True, ensure_ascii=False).encode()).hexdigest())
+          PY
+          )
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="v$version"
+            [[ "$GITHUB_REF_NAME" == "$tag" ]]
+          else
+            tag="upstream-$fingerprint"
+            echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            if docker buildx imagetools inspect --raw "$image:latest" 2>/dev/null |
+              jq -e --arg id "$fingerprint" \
+                '.annotations["io.github.tellok.ifind.inputs-sha256"] == $id and
+                 ([.manifests[].platform | "\(.os)/\(.architecture)"] | sort) == ["linux/amd64","linux/arm64"]' >/dev/null; then
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              echo "The current routes and Skill are already published." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            printf '%s+upstream.%s\n' "$version" "${fingerprint:0:12}" > VERSION
+          fi
+          printf 'build=true\ntag=%s\nfingerprint=%s\n' "$tag" "$fingerprint" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.build == 'true'
         with:
           name: generated-inputs
           path: |
             catalog.json
             bundled-skills.json
+            VERSION
           if-no-files-found: error
           overwrite: true
   build:
     needs: extract
+    if: needs.extract.outputs.build == 'true'
     strategy:
       matrix:
         include:
@@ -44,18 +100,17 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - run: python3 -m unittest -v
       - uses: actions/download-artifact@v4
         with:
           name: generated-inputs
-      - name: Test, build, and push validated image by digest
+      - name: Build and smoke-test the generated adapter
         env:
           GH_TOKEN: ${{ github.token }}
           ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           version=$(cat VERSION)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF" == "refs/tags/v$version" ]]
-          python3 -m unittest -v
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use
@@ -74,7 +129,7 @@ jobs:
           if-no-files-found: error
           overwrite: true
   publish:
-    needs: build
+    needs: [extract, build]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -88,28 +143,49 @@ jobs:
           pattern: digest-*
           path: /tmp/digests
           merge-multiple: true
-      - name: Publish manifest, release, and pinned catalog
+      - name: Publish and verify the multi-platform image
         env:
           GH_TOKEN: ${{ github.token }}
+          IMAGE_TAG: ${{ needs.extract.outputs.tag }}
+          FINGERPRINT: ${{ needs.extract.outputs.fingerprint }}
         run: |
           set -euo pipefail
-          tag="v$(cat VERSION)"
+          [[ "$FINGERPRINT" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$IMAGE_TAG" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+|upstream-[a-f0-9]{64})$ ]]
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          amd=$(cat /tmp/digests/digest-amd64)
-          arm=$(cat /tmp/digests/digest-arm64)
-          tags=(-t "$image:$tag")
-          latest=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
-          is_latest=false
-          if [[ -z "$latest" || "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" == "$tag" ]]; then
-            tags+=(-t "$image:latest")
-            is_latest=true
+          verify_manifest() {
+            docker buildx imagetools inspect --raw "$1" |
+              jq -e --arg id "$FINGERPRINT" \
+                '.annotations["io.github.tellok.ifind.inputs-sha256"] == $id and
+                 ([.manifests[].platform | "\(.os)/\(.architecture)"] | sort) == ["linux/amd64","linux/arm64"]'
+          }
+          if [[ "$GITHUB_REF_TYPE" == tag ]] || ! verify_manifest "$image:$IMAGE_TAG" 2>/dev/null; then
+            amd=$(cat /tmp/digests/digest-amd64)
+            arm=$(cat /tmp/digests/digest-arm64)
+            docker buildx imagetools create -t "$image:$IMAGE_TAG" \
+              --annotation "index:io.github.tellok.ifind.inputs-sha256=$FINGERPRINT" \
+              "$image@$amd" "$image@$arm"
+            verify_manifest "$image:$IMAGE_TAG"
           fi
-          docker buildx imagetools create "${tags[@]}" "$image@$amd" "$image@$arm"
-          docker buildx imagetools inspect --raw "$image:$tag" | jq -e '[.manifests[].platform | "\(.os)/\(.architecture)"] | sort == ["linux/amd64","linux/arm64"]'
-          sed "s|$image:latest|$image:$tag|" catalog/ifind-http.yaml >/tmp/ifind-http.yaml
-          if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --verify-tag --title "iFinD HTTP MCP $tag" \
+          is_latest=true
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            latest=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+            if [[ -n "$latest" && "$(printf '%s\n' "$latest" "$IMAGE_TAG" | sort -V | tail -1)" != "$IMAGE_TAG" ]]; then
+              is_latest=false
+            fi
+          fi
+          if [[ "$is_latest" == true ]]; then
+            docker buildx imagetools create -t "$image:latest" "$image:$IMAGE_TAG"
+            verify_manifest "$image:latest"
+          fi
+          echo "Published \`$image:$IMAGE_TAG\`." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            exit 0
+          fi
+          sed "s|$image:latest|$image:$IMAGE_TAG|" catalog/ifind-http.yaml >/tmp/ifind-http.yaml
+          if ! gh release view "$IMAGE_TAG" >/dev/null 2>&1; then
+            gh release create "$IMAGE_TAG" --verify-tag --title "iFinD HTTP MCP $IMAGE_TAG" \
               --notes-file CHANGELOG.md --latest="$is_latest"
           fi
-          gh release upload "$tag" /tmp/ifind-http.yaml --clobber
+          gh release upload "$IMAGE_TAG" /tmp/ifind-http.yaml --clobber
