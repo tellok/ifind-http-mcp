@@ -1,0 +1,42 @@
+import io,json,os,unittest
+from unittest.mock import patch
+import server
+class Fake:
+    def __init__(self,results):self.results=list(results);self.calls=[]
+    def open(self,r,timeout):
+        self.calls.append(r)
+        return io.BytesIO(json.dumps(self.results.pop(0)).encode())
+class Suite(unittest.TestCase):
+    def client(self,*results):
+        f=Fake(results)
+        with patch.dict(os.environ,{"IFIND_REFRESH_TOKEN":"synthetic-refresh"}): c=server.Client(f)
+        return c,f
+    def test_catalog(self):
+        self.assertEqual(len(server.ROUTES),19)
+        self.assertEqual(len(server.TOOLS),20)
+        self.assertEqual(len(server.ROUTES["portfolio_manage"]["body"]["properties"]["func"]["enum"]),11)
+    def test_read_and_retry(self):
+        c,f=self.client({"data":{"access_token":"secret-a"}},{"errorcode":-1302},{"data":{"access_token":"secret-b"}},{"errorcode":0,"tables":[],"access_token":"secret-b","echo":"synthetic-refresh"})
+        r=c.invoke("ifind_real_time_quotation",{"body":{"codes":"600839.SH","indicators":"latest"}})
+        self.assertFalse(r["isError"]); self.assertEqual(len(f.calls),4)
+        self.assertTrue(f.calls[0].full_url.endswith("/get_access_token"))
+        self.assertEqual(f.calls[3].get_header("Access_token"),"secret-b")
+        self.assertNotIn("secret-",json.dumps(r)); self.assertNotIn("synthetic-refresh",json.dumps(r))
+    def test_write_requires_confirmation(self):
+        c,f=self.client()
+        for n,p in [("ifind_update_access_token",{}),("ifind_portfolio_manage",{"body":{"func":"deal"}}),("ifind_portfolio_manage",{"body":{"func":"invented"}})]:
+            with self.assertRaises(server.Fail):c.invoke(n,p)
+        self.assertEqual(len(f.calls),0)
+    def test_multipart(self):
+        c,f=self.client({"data":{"access_token":"abc"}},{"errorcode":0})
+        r=c.invoke("ifind_portfolio_manage",{"confirm":True,"body":{"func":"fileimport","portfid":1},"file":{"filename":"input.xlsx","content_base64":"ZHVtbXk="}})
+        self.assertFalse(r["isError"])
+        self.assertIn(b'name="file"; filename="input.xlsx"',f.calls[1].data)
+        self.assertTrue(f.calls[1].get_header("Content-type").startswith("multipart/form-data"))
+    def test_pagination(self):
+        c,_=self.client()
+        original={"data":[list(range(15000))]}
+        x=c.format(original)["structuredContent"]; pages=[x["json_fragment"]]
+        for i in range(2,x["pages"]+1):pages.append(c.invoke("ifind_read_result_page",{"result_id":x["result_id"],"page":i})["structuredContent"]["json_fragment"])
+        self.assertEqual(json.loads("".join(pages)),original)
+if __name__=="__main__":unittest.main()

@@ -1,0 +1,560 @@
+{
+  "sources": {
+    "official_pdf": "https://quantapi.51ifind.com/gwstatic/static/ds_web/quantapi-web/download.html",
+    "examples": "https://quantapi.51ifind.com/gwstatic/static/ds_web/quantapi-web/example.html",
+    "web_manual": "https://quantapi.51ifind.com/gwstatic/static/ds_web/quantapi-web/help-center/manual.html"
+  },
+  "sha256": {
+    "official_pdf": "4fea576a71871de274e2dae554f8c8d23469ef6050d79f2114a30bea3c029682",
+    "examples": "2a55a80c5b5fda8410937bbd5693166c93a5a4def5df9d76b829af3ed68549f3",
+    "web_manual": "97e92c76189a25268a061e86f80a40d7b79cacb18914b9e4971bbcde3609eebf"
+  },
+  "routes": {
+    "basic_data_service": {
+      "description": "查询基础数据及财务指标。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "string",
+            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
+          },
+          "indipara": {
+            "type": "array",
+            "description": "指标对象列表；每项含 indicator，按需附 indiparams。",
+            "items": {
+              "type": "object",
+              "required": [
+                "indicator"
+              ],
+              "properties": {
+                "indicator": {
+                  "type": "string",
+                  "description": "官方指标 ID。"
+                },
+                "indiparams": {
+                  "type": "array",
+                  "description": "按官方指标顺序传入的参数。",
+                  "items": {}
+                }
+              },
+              "additionalProperties": true
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "sources": [
+        "official_pdf",
+        "examples",
+        "web_manual"
+      ]
+    },
+    "cmd_history_quotation": {
+      "description": "查询历史行情。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "string",
+            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
+          },
+          "indicators": {
+            "type": "string",
+            "description": "逗号分隔的指标 ID，保持官方拼写。"
+          },
+          "startdate": {
+            "type": "string",
+            "description": "iFinD 官方日期或时点参数。"
+          },
+          "enddate": {
+            "type": "string",
+            "description": "iFinD 官方日期或时点参数。"
+          },
+          "functionpara": {
+            "type": "object",
+            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+          }
+        },
+        "additionalProperties": true
+      },
+      "sources": [
+        "official_pdf",
+        "examples",
+        "web_manual"
+      ]
+    },
+    "data_pool": {
+      "description": "查询板块成分及数据池报表。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "reportname": {
+            "type": "string",
+            "description": "官方数据池报表 ID。"
+          },
+          "functionpara": {
+            "type": "object",
+            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+          },
+          "outputpara": {
+            "type": "string",
+            "description": "官方输出字段串。"
+          }
+        },
+        "additionalProperties": true
+      },
+      "sources": [
+        "official_pdf",
+        "examples"
+      ]
+    },
+    "date_sequence": {
+      "description": "按日期序列查询指标。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "string",
+            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
+          },
+          "startdate": {
+            "type": "string",
+            "description": "iFinD 官方日期或时点参数。"
+          },
+          "enddate": {
+            "type": "string",
+            "description": "iFinD 官方日期或时点参数。"
+          },
+          "indipara": {
+            "type": "array",
+            "description": "指标对象列表；每项含 indicator，按需附 indiparams。",
+            "items": {
+              "type": "object",
+              "required": [
+                "indicator"
+              ],
+              "properties": {
+                "indicator": {
+                  "type": "string",
+                  "description": "官方指标 ID。"
+                },
+                "indiparams": {
+                  "type": "array",
+                  "description": "按官方指标顺序传入的参数。",
+                  "items": {}
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "functionpara": {
+            "type": "object",
+            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+          }
+        },
+        "additionalProperties": true
+      },
+      "sources": [
+        "official_pdf",
+        "examples",
+        "web_manual"
+      ]
+    },
+    "edb_service": {
+      "description": "查询经济数据库指标。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "indicators": {
+            "type": "string",
+            "description": "逗号分隔的指标 ID，保持官方拼写。"
+          },
+          "startdate": {
+            "type": "string",
+            "description": "iFinD 官方日期或时点参数。"
+          },
+          "enddate": {
+            "type": "string",
+            "description": "iFinD 官方日期或时点参数。"
+          },
+          "functionpara": {
+            "type": "object",
+            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+          }
+        },
+        "additionalProperties": true
+      },
+      "sources": [
+        "official_pdf",
+        "examples",
+        "web_manual"
+      ]
+    },
+    "final_fund_valuation": {
+      "description": "查询基金日最终估值。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "string",
+            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
+          },
+          "functionpara": {
+            "type": "object",
+            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+          },
+          "outputpara": {
+            "type": "string",
+            "description": "官方输出字段串。"
+          }
+        },
+        "additionalProperties": true
+      },
+      "sources": [
+        "official_pdf"
+      ]
+    },
+    "fund_valuation": {
+      "description": "查询基金盘中实时估值。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "string",
+            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
+          },
+          "functionpara": {
+            "type": "object",
+            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+          },
+          "outputpara": {
+            "type": "string",
+            "description": "官方输出字段串。"
+          }
+        },
+        "additionalProperties": true
+      },
+      "sources": [
+        "official_pdf",
+        "web_manual"
+      ]
+    },
+    "get_access_token": {
+      "description": "验证 iFinD HTTP 鉴权；仅返回状态，不返回访问凭证。",
+      "body": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": true
+      },
+      "sources": [
+        "official_pdf",
+        "examples"
+      ]
+    },
+    "get_data_volume": {
+      "description": "查询账户数据用量，不需要请求体参数。",
+      "body": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": true
+      },
+      "sources": [
+        "official_pdf"
+      ]
+    },
+    "get_error_message": {
+      "description": "查 iFinD 错误码的含义。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "errorcode": {
+            "type": "integer",
+            "description": "供应商返回的数值错误码。"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "errorcode"
+        ]
+      },
+      "sources": [
+        "official_pdf"
+      ]
+    },
+    "get_thscode": {
+      "description": "把行情代码或简称转换成同花顺证券代码。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "seccode": {
+            "type": "string",
+            "description": "原行情代码。"
+          },
+          "secname": {
+            "type": "string",
+            "description": "原证券简称。"
+          },
+          "functionpara": {
+            "type": "object",
+            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+          }
+        },
+        "additionalProperties": true
+      },
+      "sources": [
+        "official_pdf"
+      ]
+    },
+    "get_trade_dates": {
+      "description": "查询交易日、日历日或日期偏移。日期偏移在 functionpara 传 offset、output 等。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "marketcode": {
+            "type": "string",
+            "description": "同花顺交易所代码，例如 212001。"
+          },
+          "functionpara": {
+            "type": "object",
+            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+          },
+          "startdate": {
+            "type": "string",
+            "description": "iFinD 官方日期或时点参数。"
+          },
+          "enddate": {
+            "type": "string",
+            "description": "iFinD 官方日期或时点参数。"
+          }
+        },
+        "additionalProperties": true
+      },
+      "sources": [
+        "official_pdf",
+        "examples"
+      ]
+    },
+    "high_frequency": {
+      "description": "查询日内或历史高频序列。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "string",
+            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
+          },
+          "indicators": {
+            "type": "string",
+            "description": "逗号分隔的指标 ID，保持官方拼写。"
+          },
+          "starttime": {
+            "type": "string",
+            "description": "iFinD 官方日期或时点参数。"
+          },
+          "endtime": {
+            "type": "string",
+            "description": "iFinD 官方日期或时点参数。"
+          },
+          "functionpara": {
+            "type": "object",
+            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+          }
+        },
+        "additionalProperties": true
+      },
+      "sources": [
+        "official_pdf",
+        "examples",
+        "web_manual"
+      ]
+    },
+    "portfolio_manage": {
+      "description": "操作 iFinD PMS 投资组合台账；包含查询及明确确认后的台账变更，不提交券商订单。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "func": {
+            "type": "string",
+            "description": "iFinD 组合管理功能编码。",
+            "enum": [
+              "cashacs",
+              "deal",
+              "fileimport",
+              "importf",
+              "newportf",
+              "query_commit",
+              "query_exchange_records",
+              "query_overview",
+              "query_perform",
+              "query_positions",
+              "query_risk_profits"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "PMS 组合名称。"
+          },
+          "group": {
+            "type": "integer",
+            "description": "PMS 组合分组 ID。"
+          },
+          "portfid": {
+            "type": "integer",
+            "description": "PMS 组合 ID。"
+          },
+          "functionpara": {
+            "type": "object",
+            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+          },
+          "importdata": {
+            "type": "array",
+            "description": "按 iFinD 文档传递。",
+            "items": {}
+          },
+          "outputpara": {
+            "type": "string",
+            "description": "官方输出字段串。"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "func"
+        ]
+      },
+      "sources": [
+        "official_pdf"
+      ]
+    },
+    "real_time_quotation": {
+      "description": "查询实时行情。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "string",
+            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
+          },
+          "indicators": {
+            "type": "string",
+            "description": "逗号分隔的指标 ID，保持官方拼写。"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "codes",
+          "indicators"
+        ]
+      },
+      "sources": [
+        "official_pdf",
+        "examples",
+        "web_manual"
+      ]
+    },
+    "report_query": {
+      "description": "查询证券公告；返回公告元数据及原文链接。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "string",
+            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
+          },
+          "functionpara": {
+            "type": "object",
+            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+          },
+          "beginrDate": {
+            "type": "string",
+            "description": "iFinD 官方日期或时点参数。"
+          },
+          "endrDate": {
+            "type": "string",
+            "description": "iFinD 官方日期或时点参数。"
+          },
+          "outputpara": {
+            "type": "string",
+            "description": "官方输出字段串。"
+          }
+        },
+        "additionalProperties": true
+      },
+      "sources": [
+        "official_pdf",
+        "examples",
+        "web_manual"
+      ]
+    },
+    "smart_stock_picking": {
+      "description": "按问财语句查找证券。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "searchstring": {
+            "type": "string",
+            "description": "问财自然语言查询表达式。"
+          },
+          "searchtype": {
+            "type": "string",
+            "description": "iFinD 问财品类代码。"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "searchstring",
+          "searchtype"
+        ]
+      },
+      "sources": [
+        "official_pdf",
+        "examples",
+        "web_manual"
+      ]
+    },
+    "snap_shot": {
+      "description": "查询指定时间范围的日内快照（tick）。",
+      "body": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "string",
+            "description": "同花顺证券代码；分隔符按该接口的官方口径。"
+          },
+          "indicators": {
+            "type": "string",
+            "description": "逗号分隔的指标 ID，保持官方拼写。"
+          },
+          "starttime": {
+            "type": "string",
+            "description": "iFinD 官方日期或时点参数。"
+          },
+          "endtime": {
+            "type": "string",
+            "description": "iFinD 官方日期或时点参数。"
+          },
+          "functionpara": {
+            "type": "object",
+            "description": "原样传递官方接口的嵌套参数。字段名、大小写和字符串枚举保持原样。"
+          }
+        },
+        "additionalProperties": true
+      },
+      "sources": [
+        "examples",
+        "web_manual"
+      ]
+    },
+    "update_access_token": {
+      "description": "强制换发访问凭证，会使其他客户端现有 access_token 失效。仅在用户明确确认后调用；不会返回凭证。",
+      "body": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": true
+      },
+      "sources": [
+        "official_pdf"
+      ]
+    }
+  }
+}
