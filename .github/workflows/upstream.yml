@@ -12,5 +12,6 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils python3-yaml
       - run: bash scripts/check_upstream.sh
+      - run: /usr/bin/python3 -m scripts.bundle_skill

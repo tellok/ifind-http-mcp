@@ -1,10 +1,11 @@
 # ifind-http-mcp
 
-同花顺 iFinD HTTP API 的非官方 stdio MCP 适配器。以 iFinD 官网「下载中心 → HTTP API 用户手册」、在线函数手册及应用示例合并核对端点。catalog.json 由 generate_catalog.py 从下载的材料生成，含 SHA-256 和来源；发现未识别接口会报差异，不会静默漏掉。参数结构保留官方字段、灵活的供应商嵌套参数及返回的原始 JSON 结构。
+同花顺 iFinD HTTP API 的非官方 stdio MCP 适配器。以 iFinD 官网「下载中心 → HTTP API 用户手册」、在线函数手册、应用示例及官方 iFinD API Skill 合并核对 HTTP 端点。主手册目录由 generate_catalog.py 生成，Skill 目录依据包内文档和脚本核对。两套清单都纳入构建检查。参数结构保留官方字段和返回数据。
 
-- 19 个不同的 HTTP 路径；交易日查询和日期偏移共用 get_trade_dates，PMS 的 11 个功能共用 portfolio_manage（含文件导入）。组合操作仅作用于 iFinD PMS 台账，不对接券商下单。
+- 33 个独立 HTTP 路径。主 `/api/v1/` 有 20 个，其中 `history_data` 来自官方 Skill。交易日查询和日期偏移共用 `get_trade_dates`，PMS 的 11 个操作共用 `portfolio_manage`。
+- 官方 Skill 的 `/ds_service_basic/api/v1/` 有 13 个 GET 接口，覆盖标的、板块与指标检索、公告分类、财务 PIT 映射、配额、错误码和反馈。GET 参数使用 MCP 的 `query`，主接口仍使用 `body`。
 - 另有 1 个本地大结果分页工具和 1 个内置 Skill 读取工具。套餐权限、接口配额与服务端错误码由 iFinD 决定；不会替接口绕过。
-- 普通鉴权用 refresh token 在内存换取并缓存 access token。强制换发及写组合须用户明确确认；不自动强制刷新。大响应不静默截断。
+- 普通鉴权用 refresh token 在内存换取并缓存 access token。强制换发、写组合及提交反馈须用户明确确认；不自动强制刷新。大响应不静默截断。
 
 ## 启动
 
@@ -29,6 +30,12 @@ docker run --rm -i -e ifind_api_refresh_token ghcr.io/tellok/ifind-http-mcp:late
 
 CI 与发布流水线每次构建都从[同花顺官网下载官方 Skill ZIP](https://quantapi.51ifind.com/ds_service_basic/skills/download/ifind-supercommand/ifind-data-api)，校验包结构并记录 Skill 版本和 ZIP 的 SHA-256。发布流程把同一份包传给两个架构的构建任务。镜像在运行时通过 MCP 提供包内资源，读取说明文件无需 iFinD 凭证。
 
+发布核验时，官方 Skill 的历史行情示例调用 `history_data` 返回 `-4210`（输入参数错误）。同一请求调用 HTTP 手册的 `cmd_history_quotation` 返回了行情数据。两个路径分别由 `ifind_history_data` 和 `ifind_cmd_history_quotation` 暴露。
+
+### 公告及资讯范围
+
+`report_query` 提供公告列表及附件链接。对照的 HTTP 手册及官方 Skill 中没有单独的个股新闻列表或正文端点。同花顺托管的 iFinD MCP 另有财经资讯能力。 [公告 HTTP 文档](https://quantapi.51ifind.com/gwstatic/static/ds_web/quantapi-web/help-center/manual.html#公告查询-ths-reportquery) · [iFinD 官方 MCP 说明](https://stock.10jqka.com.cn/20260312/c675239015.shtml)
+
 ### 官方资料
 
 - [iFinD 下载中心](https://quantapi.51ifind.com/gwstatic/static/ds_web/quantapi-web/download.html)
@@ -43,10 +50,10 @@ GitHub Actions 构建 Linux AMD64 和 ARM64 镜像。可固定到对应 GitHub R
 
 发布版本以仓库的 `VERSION` 为准。更新版本和变更日志后，推送匹配的 `vX.Y.Z` 标签即可发布。
 
-Actions 每日核对官方 HTTP 文档的接口清单；发现差异会让检查报错供维护者复核，不会用未经验证的接口自动发版。
+Actions 每日核对官方 HTTP 文档与官方 Skill 的接口清单。发现未映射的端点或文档变化时停止检查，等待维护者复核。
 
 ## 工具描述和 Schema 的来源
 
 CI、发布流水线和每日检查都运行 `generate_catalog.py`，从官方 PDF 的表格和在线函数文档提取元数据，记录 PDF 页码、章节或网页锚点。在线示例只用于查找端点，**不**用于推断类型、必填项或响应契约。生成结果与提交版本不符时阻断发布。完整官方资料与其中的示例凭据不打包。
 
-`tools/list` 同时提供 `inputSchema`、`outputSchema` 和文档出处。仅声明有依据的上游字段及类型；不确定的字段保留说明，不把它们写成强制类型。组合操作共用同一个 HTTP 端点，只有各操作共同要求的入参才标为顶层必填；混排表未能确定层级的字段仅作为说明。动态指标返回的结构以 iFinD 运行时实际结果为准。MCP 自身的分页、错误和鉴权状态由适配层定义，不暴露 token。
+`tools/list` 同时提供 `inputSchema`、`outputSchema`、上游 HTTP 方法及 URL、文档出处。仅声明有依据的上游字段及类型；不确定的字段保留说明，不把它们写成强制类型。组合操作共用同一个 HTTP 端点，只有各操作共同要求的入参才标为顶层必填；混排表未能确定层级的字段仅作为说明。动态指标返回的结构以 iFinD 运行时实际结果为准。MCP 自身的分页、错误和鉴权状态由适配层定义，不暴露 token。

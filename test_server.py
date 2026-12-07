@@ -1,12 +1,13 @@
 import base64,hashlib,io,json,os,unittest
 from unittest.mock import patch
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlsplit
 import server
 class Fake:
     def __init__(self,results):self.results=list(results);self.calls=[]
     def open(self,r,timeout):
         self.calls.append(r)
-        return io.BytesIO(json.dumps(self.results.pop(0)).encode())
+        value = self.results.pop(0)
+        return io.BytesIO(value if isinstance(value, bytes) else json.dumps(value).encode())
 class Suite(unittest.TestCase):
     def client(self,*results):
         f=Fake(results)
@@ -26,8 +27,8 @@ class Suite(unittest.TestCase):
                 self.assertEqual(server.Client(Fake([])).refresh, expected)
 
     def test_catalog(self):
-        self.assertEqual(len(server.ROUTES),19)
-        self.assertEqual(len(server.TOOLS),21)
+        self.assertEqual(len(server.ROUTES),33)
+        self.assertEqual(len(server.TOOLS),35)
         self.assertEqual(len(server.WRITES | server.PMS_READS),11)
         for tool in server.TOOLS:
             self.assertTrue(tool["description"])
@@ -102,6 +103,69 @@ class Suite(unittest.TestCase):
         for n,p in [("ifind_update_access_token",{}),("ifind_portfolio_manage",{"body":{"func":"deal"}}),("ifind_portfolio_manage",{"body":{"func":"invented"}})]:
             with self.assertRaises(server.Fail):c.invoke(n,p)
         self.assertEqual(len(f.calls),0)
+    def test_official_skill_http_queries(self):
+        cases = {
+            "get_announcement_class": {"market": "A股"},
+            "get_blocks": {"query": "上证50"},
+            "get_entities": {"entities": ["同花顺", "四川长虹"]},
+            "get_financial_pit": {"indicator": "ths_np_stock"},
+            "get_highfreq_realtime_indicators": {"function": "THS_RQ", "market": "股票"},
+            "get_history_quotes_indicators": {"market": "通用指标"},
+            "get_indicator_params": {"indicator": "ths_np_stock"},
+            "get_indicators": {"indicators": ["净利润"]},
+            "get_limit_policy": {},
+            "get_remaining_quota": {},
+            "search_edb": {"query": "中国GDP"},
+            "search_error": {"errorcode": "-4210"},
+        }
+        self.assertEqual(set(cases), set(server.SKILL_ROUTES) - {"feedback_submit"})
+        for name, query in cases.items():
+            with self.subTest(name=name):
+                expected = b"EDB result" if name == "search_edb" else {"errorcode": 0}
+                client, upstream = self.client({"data": {"access_token": "synthetic-access"}}, expected)
+                result = client.invoke("ifind_" + name, {"query": query} if query else {})
+                auth, request = upstream.calls
+                endpoint = server.SKILL_ROUTES[name]["endpoint"]
+                self.assertTrue(auth.full_url.endswith("/api/v1/get_access_token"))
+                self.assertEqual(request.get_method(), "GET")
+                self.assertIsNone(request.data)
+                self.assertEqual(request.get_header("Access_token"), "synthetic-access")
+                parsed = urlsplit(request.full_url)
+                self.assertEqual(parsed.path, "/ds_service_basic/api/v1/" + endpoint)
+                info = server.INDEX["ifind_" + name]["_meta"]["ifind-http-mcp/documentation"]
+                self.assertEqual(info["method"], "GET")
+                self.assertEqual(urlsplit(info["url"]).path, parsed.path)
+                self.assertFalse(result["isError"])
+                self.assertNotIn("synthetic-access", json.dumps(result))
+                if name == "get_entities":
+                    params = parse_qs(parsed.query)
+                    self.assertEqual(params["market"], ["A股"])
+                    self.assertEqual(json.loads(params["entities"][0]), query["entities"])
+                if name == "search_edb":
+                    self.assertEqual(result["structuredContent"], {"data": "EDB result"})
+
+    def test_feedback_requires_confirmation_and_is_not_replayed(self):
+        client, upstream = self.client({"data": {"access_token": "synthetic-access"}}, {"errorcode": -1010})
+        args = {"query": {"feedback_content": "Synthetic feedback"}}
+        with self.assertRaises(server.Fail):
+            client.invoke("ifind_feedback_submit", args)
+        with self.assertRaises(server.Fail):
+            client.invoke("ifind_feedback_submit", {"query": {"feedback_content": "x" * 1001}, "confirm": True})
+        self.assertEqual(upstream.calls, [])
+        result = client.invoke("ifind_feedback_submit", {**args, "confirm": True})
+        self.assertTrue(result["isError"])
+        self.assertEqual(len(upstream.calls), 2)
+        self.assertEqual(upstream.calls[1].get_method(), "GET")
+        self.assertFalse(server.INDEX["ifind_feedback_submit"]["annotations"]["readOnlyHint"])
+
+    def test_history_data_posts_to_the_documented_path(self):
+        client, upstream = self.client({"data": {"access_token": "synthetic-access"}}, {"errorcode": -4210})
+        body = {"codes": "600519.SH", "indicators": "close", "startdate": "2026-06-02", "enddate": "2026-06-02"}
+        result = client.invoke("ifind_history_data", {"body": body})
+        self.assertEqual(upstream.calls[1].full_url, server.BASE + "history_data")
+        self.assertEqual(json.loads(upstream.calls[1].data), body)
+        self.assertTrue(result["isError"])
+
     def test_mixed_table_options_do_not_become_top_level_required(self):
         c,f=self.client({"data":{"access_token":"synthetic-new"}},{"errorcode":0})
         r=c.invoke("ifind_get_thscode",{"body":{"seccode":"300033","functionpara":{"mode":"seccode"}}})

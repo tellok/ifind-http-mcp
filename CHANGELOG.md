@@ -1,3 +1,8 @@
+## v0.6.0
+- Cover the official Skill's 13 auxiliary HTTP endpoints and its historical data path.
+- Verify both official HTTP inventories during CI, release builds and scheduled checks.
+- Require explicit confirmation for feedback submission and never retry a submitted write automatically.
+
 ## v0.5.1
 - Use the official iFinD Skill refresh-token environment variable in the server and container catalog while preserving existing deployments.
 

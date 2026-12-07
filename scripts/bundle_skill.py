@@ -1,18 +1,25 @@
 """Fetch and package the public iFinD API Skill for this build."""
 
+import ast
 import base64
 import hashlib
 import io
 import json
+from pathlib import Path
+import re
 import stat
 from urllib import request
 from zipfile import ZipFile
 
 import yaml
 
+from generate_catalog import URL_RE as DATA_URL
+from skill_http_catalog import SKILL_API_BASE, SKILL_DATA_ROUTES, SKILL_ROUTES, SKILL_SOURCE
 from skill_resources import BUNDLE_PATH, SKILL_NAME, SkillBundle, valid_path
 
-SOURCE = "https://quantapi.51ifind.com/ds_service_basic/skills/download/ifind-supercommand/ifind-data-api"
+SOURCE = SKILL_SOURCE
+SKILL_URL = re.compile(re.escape(SKILL_API_BASE) + r"([a-z][a-z0-9_]+)")
+MAIN_CATALOG = Path(__file__).resolve().parents[1] / "catalog.json"
 MAX_ARCHIVE_SIZE = 2 * 1024 * 1024
 MAX_EXPANDED_SIZE = 8 * 1024 * 1024
 MAX_FILES = 512
@@ -33,6 +40,45 @@ def download():
     if not data or len(data) > MAX_ARCHIVE_SIZE:
         raise ValueError("Invalid official iFinD skill ZIP size")
     return data
+
+
+def verify_http_coverage(files, main_routes):
+    """Audit both official HTTP namespaces without importing vendor scripts."""
+    discovered = {"request_skill_api": set(), "data_api_url": set()}
+    for name, data in files.items():
+        if not name.endswith((".py", ".md")):
+            continue
+        source = data.decode("utf-8-sig")
+        discovered["request_skill_api"].update(SKILL_URL.findall(source))
+        discovered["data_api_url"].update(DATA_URL.findall(source))
+        if not name.endswith(".py"):
+            continue
+        for call in ast.walk(ast.parse(source, filename=name)):
+            if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
+                continue
+            if call.func.id not in discovered:
+                continue
+            if not call.args or not isinstance(call.args[0], ast.Constant) or not isinstance(call.args[0].value, str):
+                raise ValueError(f"Cannot audit a dynamic iFinD endpoint in {name}")
+            discovered[call.func.id].add(call.args[0].value)
+
+    helper_paths = {route["endpoint"] for route in SKILL_ROUTES.values()}
+    data_paths = set(main_routes) | set(SKILL_DATA_ROUTES)
+    missing_helpers = discovered["request_skill_api"] - helper_paths
+    stale_helpers = helper_paths - discovered["request_skill_api"]
+    missing_data = discovered["data_api_url"] - data_paths
+    stale_data = set(SKILL_DATA_ROUTES) - discovered["data_api_url"]
+    if missing_helpers or stale_helpers or missing_data or stale_data:
+        raise ValueError(
+            "Official iFinD Skill HTTP inventory changed "
+            f"(unmapped helpers: {sorted(missing_helpers)}, obsolete helpers: {sorted(stale_helpers)}, "
+            f"unmapped data endpoints: {sorted(missing_data)}, obsolete data endpoints: {sorted(stale_data)})"
+        )
+    for route in (*SKILL_ROUTES.values(), *SKILL_DATA_ROUTES.values()):
+        for source in route["provenance"]:
+            for key in ("file", "script"):
+                if key in source and source[key] not in files:
+                    raise ValueError(f"Official iFinD Skill reference missing: {source[key]}")
 
 
 def package(archive):
@@ -74,6 +120,7 @@ def package(archive):
         "files": {name: base64.b64encode(data).decode("ascii") for name, data in paths.items()},
     }
     SkillBundle(bundle)
+    verify_http_coverage(paths, json.loads(MAIN_CATALOG.read_text())["routes"])
     return bundle
 
 

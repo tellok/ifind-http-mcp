@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 from pathlib import Path
+from runpy import run_path
 import subprocess
 import sys
 from urllib.parse import quote
@@ -11,7 +12,9 @@ from urllib.parse import quote
 image = sys.argv[1]
 root = Path(__file__).resolve().parents[1]
 version = (root / "VERSION").read_text().strip()
-routes = json.loads((root / "catalog.json").read_text())["routes"]
+skill_http = run_path(str(root / "skill_http_catalog.py"))
+routes = (set(json.loads((root / "catalog.json").read_text())["routes"])
+          | set(skill_http["SKILL_ROUTES"]) | set(skill_http["SKILL_DATA_ROUTES"]))
 bundle = json.loads((root / "bundled-skills.json").read_text())
 skill_root = "skill://ifind-http-mcp/ifind-data-api/"
 skill_uri = skill_root + "SKILL.md"

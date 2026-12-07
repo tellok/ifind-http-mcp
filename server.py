@@ -4,12 +4,15 @@ import base64, binascii, json, os, re, secrets, sys, time
 from collections import OrderedDict
 from pathlib import Path
 from urllib import request, error
+from urllib.parse import urlencode
 
+from skill_http_catalog import SKILL_API_BASE, SKILL_DATA_ROUTES, SKILL_ROUTES, SKILL_SOURCE
 from skill_resources import (
     EXTENSION, GUIDE_INPUT, GUIDE_TOOL, GUIDANCE, SKILL_METHODS, SKILL_NAME, SkillBundle, cacheable,
 )
 CATALOG = json.loads(Path(__file__).with_name("catalog.json").read_text())
-ROUTES = CATALOG["routes"]
+ROUTES = {**CATALOG["routes"], **SKILL_DATA_ROUTES, **SKILL_ROUTES}
+SOURCES = {**CATALOG["sources"], "official_skill": SKILL_SOURCE}
 VERSION = Path(__file__).with_name("VERSION").read_text().strip()
 BASE = "https://quantapi.51ifind.com/api/v1/"
 REFRESH_TOKEN_ENV = "ifind_api_refresh_token"
@@ -18,7 +21,7 @@ SKILLS = SkillBundle.load()
 LATEST_PROTO = "2026-07-28"
 SERVER_INSTRUCTIONS = (
     GUIDANCE + " Use the provider's field names in body. "
-    "PMS writes and forced token rotation require explicit user confirmation."
+    "PMS writes, provider feedback and forced token rotation require explicit user confirmation."
 )
 MAX_BODY = 32 * 1024 * 1024
 MAX_CHUNK = 48_000
@@ -68,6 +71,12 @@ class HTTPFail(Fail):
 class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self, *unused, **kw): return None
 def enc(x):return json.dumps(x,ensure_ascii=False,allow_nan=False,separators=(",",":"))
+def upstream_url(name, route):
+    if route.get("method") == "GET":
+        return SKILL_API_BASE + route["endpoint"]
+    return BASE + name
+
+
 def make_tools():
     result=[{
         "name": GUIDE_TOOL,
@@ -79,26 +88,41 @@ def make_tools():
                         "idempotentHint": True, "openWorldHint": False},
     }]
     for n,e in ROUTES.items():
-        p={}
-        if n not in ("get_access_token","update_access_token"):
-            p["body"]=dict(e["body"])
+        p = {}
+        required = []
+        auth = n in ("get_access_token", "update_access_token")
+        auxiliary = e.get("method") == "GET"
+        if auxiliary:
+            if e["body"]["properties"]:
+                p["query"] = e["body"]
+            if e["body"]["required"]:
+                required.append("query")
+        elif not auth:
+            p["body"] = dict(e["body"])
             if "description" not in p["body"]:
                 p["body"]["description"] = ("iFinD HTTP 文档中可提取的请求字段。" if e["coverage"]["request_fields"]
                                              else "官方资料未声明可机器验证的请求字段；不把示例当契约。")
-            p["language"]={"type":"string","enum":["cn","en"],"description":"iFinD ifindlang 请求头；默认 cn。"}
-        if n in ("update_access_token","portfolio_manage"):
-            p["confirm"]= {"type":"boolean","const":True,"description":"用户明确确认这项凭证或组合台账变更时才传 true；不要自行确认。"}
+            p["language"] = {"type":"string","enum":["cn","en"],"description":"iFinD ifindlang 请求头；默认 cn。"}
+            if n != "get_data_volume":
+                required.append("body")
+        if n == "update_access_token" or e.get("mutates"):
+            required.append("confirm")
+        if n in ("update_access_token", "portfolio_manage") or e.get("mutates"):
+            p["confirm"] = {"type":"boolean","const":True,
+                            "description":"仅在用户明确确认相关操作后传 true。"}
         if n=="portfolio_manage":
             body_props = dict(p["body"].get("properties", {}))
             file_info = body_props.pop("file", {})
             p["body"]["properties"] = body_props
             p["file"]={"type":"object","description":file_info.get("description", "")+"。仅 fileimport；文件名和 Base64 内容，不读取本地路径。","properties":{"filename":{"type":"string"},"content_base64":{"type":"string"}},"required":["filename","content_base64"],"additionalProperties":False}
-        required=["confirm"] if n=="update_access_token" else ["body"] if n not in ("get_access_token","get_data_volume") else []
-        auth = n in ("get_access_token", "update_access_token")
+        mutates = n in ("update_access_token", "portfolio_manage") or e.get("mutates", False)
         response = dict(e["response"])
-        response["description"] = ("iFinD HTTP 文档中的已声明响应字段；允许额外字段。"
-                                   if e["coverage"]["response_fields"]
-                                   else "官方资料未声明可机器验证的响应字段。")
+        if auxiliary:
+            response["description"] = "官方 Skill 辅助接口的响应，直接返回的列表或文本放在 data 字段中。"
+        else:
+            response["description"] = ("iFinD HTTP 文档中的已声明响应字段；允许额外字段。"
+                                       if e["coverage"]["response_fields"]
+                                       else "官方资料未声明可机器验证的响应字段。")
         # A table can list names/comments without defining nullability,
         # optionality or nested wire structure. Do not invent them.
         description = e["description"] + "\n\n" + GUIDANCE
@@ -107,10 +131,13 @@ def make_tools():
         result.append({"name":SEP+n,"description":description,
             "outputSchema":result_schema(AUTH_SCHEMA if auth else response, not auth),
             "_meta":{"ifind-http-mcp/documentation":{
-                "sources":{k:CATALOG["sources"][k] for k in e["sources"]},
+                "method":e.get("method","POST"),"url":upstream_url(n,e),
+                "sources":{k:SOURCES[k] for k in e["sources"]},
                 "provenance":e["provenance"],"coverage":e["coverage"]}},
             "inputSchema":{"type":"object","properties":p,"required":required,"additionalProperties":False},
-            "annotations":{"readOnlyHint":n not in ("update_access_token","portfolio_manage"),"destructiveHint":n in ("update_access_token","portfolio_manage"),"openWorldHint":True}})
+            "annotations":{"readOnlyHint":not mutates,
+                           "destructiveHint":n in ("update_access_token","portfolio_manage"),
+                           "openWorldHint":True}})
     result.append({"name":SEP+"read_result_page","description":"读取本次 MCP 进程缓存的大结果，返回指定页的原始 JSON 片段。","inputSchema":{"type":"object","properties":{"result_id":{"type":"string","description":"初次分页响应给出的缓存 ID。"},"page":{"type":"integer","minimum":1,"description":"要读取的页码，从 1 开始。"}},"required":["result_id","page"],"additionalProperties":False},"outputSchema":result_schema(PAGE_SCHEMA,False),"annotations":{"readOnlyHint":True,"openWorldHint":False}})
     return result
 TOOLS=make_tools()
@@ -128,7 +155,12 @@ def check(obj,schema,label="arguments"):
             if k not in obj:raise Fail(f"{label}.{k} 必填")
         if schema.get("additionalProperties") is False and set(obj)-set(props):raise Fail(f"{label} 含未声明字段")
         for k in obj.keys() & props.keys(): check(obj[k],props[k],f"{label}.{k}")
+    if isinstance(obj,str):
+        if len(obj.strip())<schema.get("minLength",0) or len(obj)>schema.get("maxLength",len(obj)):
+            raise Fail(f"{label} 长度不在允许范围")
     if isinstance(obj,list) and "items" in schema:
+        if len(obj)<schema.get("minItems",0) or len(obj)>schema.get("maxItems",len(obj)):
+            raise Fail(f"{label} 元素数量不在允许范围")
         for x in obj: check(x,schema["items"],f"{label}[]")
 def multipart(body,file):
     fn=file["filename"]
@@ -162,10 +194,22 @@ class Client:
         self.cache=OrderedDict()
     def http(self, endpoint, body, headers, file=None):
         if endpoint not in ROUTES:raise Fail("不支持非官方接口")
-        data,ctype=multipart(body,file) if file else (enc(body).encode(),"application/json")
-        if len(data)>14*1024*1024:raise Fail("请求体过大")
+        route = ROUTES[endpoint]
+        headers = {**headers, "Accept": "application/json"}
+        method = route.get("method", "POST")
+        url = upstream_url(endpoint, route)
+        if method == "GET":
+            query = urlencode({key: enc(value) if isinstance(value, list) else value
+                               for key, value in body.items()})
+            if query:
+                url += "?" + query
+            data = None
+        else:
+            data, ctype = multipart(body,file) if file else (enc(body).encode(),"application/json")
+            if len(data)>14*1024*1024:raise Fail("请求体过大")
+            headers["Content-Type"] = ctype
         try:
-            rq=request.Request(BASE+endpoint,data=data,headers={**headers,"Content-Type":ctype,"Accept":"application/json"},method="POST")
+            rq=request.Request(url, data=data, headers=headers, method=method)
             with self.opener.open(rq,timeout=40) as f:
                 raw=f.read(MAX_BODY+1)
         except error.HTTPError as e:
@@ -174,7 +218,10 @@ class Client:
             raise Fail("连接 iFinD 官方 HTTPS 接口失败或超时；未自动重发网络失败的请求。") from None
         if len(raw)>MAX_BODY:raise Fail("返回超过 32 MiB；缩小代码、范围或日期后分批查询。")
         try:return json.loads(raw,parse_constant=lambda s:None)
-        except (ValueError,RecursionError):raise Fail("iFinD 返回非预期的 JSON") from None
+        except (ValueError,RecursionError):
+            if route.get("allow_text"):
+                return raw.decode("utf-8", errors="replace")
+            raise Fail("iFinD 返回非预期的 JSON") from None
     def obtain(self,rotate=False,force=False):
         if not self.refresh or not re.fullmatch(r'[\x21-\x7e]+',self.refresh):
             raise Fail(f"未配置有效的 {REFRESH_TOKEN_ENV} 环境变量。")
@@ -231,16 +278,25 @@ class Client:
         if endpoint in ("get_access_token","update_access_token"):
             self.obtain(rotate=endpoint=="update_access_token",force=True)
             return self.format({"authenticated":True,"rotation":endpoint=="update_access_token"})
-        b=args.get("body",{})
+        route = ROUTES[endpoint]
+        auxiliary = route.get("method") == "GET"
+        if auxiliary:
+            b = {key: prop["default"] for key, prop in route["body"]["properties"].items() if "default" in prop}
+            b.update(args.get("query", {}))
+        else:
+            b = args.get("body", {})
         file=args.get("file")
         if endpoint=="portfolio_manage" and b.get("func") not in WRITES | PMS_READS:
             raise Fail("不支持的 PMS 台账操作。")
-        write=endpoint=="portfolio_manage" and b.get("func") in WRITES
-        if write and args.get("confirm") is not True:raise Fail("PMS 台账有变更，需用户显式确认。")
+        write = route.get("mutates", False) or (endpoint == "portfolio_manage" and b.get("func") in WRITES)
+        if write and args.get("confirm") is not True:raise Fail("此操作需要用户显式确认。")
         if bool(file)!=(endpoint=="portfolio_manage" and b.get("func")=="fileimport"):raise Fail("只有 fileimport 允许且要求 file 参数。")
         self.obtain()
         def once():
-            return self.http(endpoint,b,{"access_token":self.access,"ifindlang":args.get("language","cn")},file)
+            headers = {"access_token": self.access}
+            if not auxiliary:
+                headers["ifindlang"] = args.get("language", "cn")
+            return self.http(endpoint, b, headers, file)
         try:
             d=once()
         except HTTPFail as e:
