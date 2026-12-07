@@ -1,3 +1,7 @@
+## v0.3.0
+- Add the credential-free `ifind_read_official_docs` tool for official online manual sections and HTTP API manual page references.
+- Put the MUST-read instruction in MCP initialization and at the start of every other tool description. Authentication and existing tool schemas are unchanged.
+
 ## v0.2.0
 - Generate tool descriptions, request schemas and documented response properties from the official iFinD manual.
 - Advertise output schemas for all 20 MCP tools, including pagination and authentication status. Undocumented wire fields and types stay unrestricted rather than being guessed from examples.

@@ -13,7 +13,7 @@ class Suite(unittest.TestCase):
         return c,f
     def test_catalog(self):
         self.assertEqual(len(server.ROUTES),19)
-        self.assertEqual(len(server.TOOLS),20)
+        self.assertEqual(len(server.TOOLS),21)
         self.assertEqual(len(server.WRITES | server.PMS_READS),11)
         for tool in server.TOOLS:
             self.assertTrue(tool["description"])
@@ -27,6 +27,23 @@ class Suite(unittest.TestCase):
         self.assertFalse(server.ROUTES["snap_shot"]["body"]["properties"])
         self.assertNotIn("required",server.ROUTES["get_thscode"]["body"])
         self.assertNotIn("access_token",server.AUTH_SCHEMA["properties"])
+    def test_docs_first_and_without_credentials(self):
+        protocol=server.dispatch(None,"initialize",{})
+        self.assertTrue(protocol["instructions"].startswith("MUST call ifind_read_official_docs"))
+        for t in server.TOOLS:
+            self.assertTrue(t["description"].startswith("MUST call"))
+        with patch.dict(os.environ,{"IFIND_REFRESH_TOKEN":""}):
+            f=Fake([])
+            c=server.Client(f)
+        end=c.invoke(server.DOC_TOOL,{"tool_name":"ifind_real_time_quotation"})
+        self.assertFalse(end["isError"])
+        docs=end["structuredContent"]["documents"]
+        self.assertTrue(docs[0]["url"].startswith(server.CATALOG["sources"]["web_manual"]+"#"))
+        self.assertTrue(any(x.get("pdf_page") for x in docs))
+        self.assertNotIn("tool_name",c.invoke(server.DOC_TOOL,{})["structuredContent"])
+        with self.assertRaises(server.Fail):
+            c.invoke(server.DOC_TOOL,{"tool_name":"https://example.invalid/"})
+        self.assertEqual(f.calls,[])
     def test_read_and_retry(self):
         c,f=self.client({"data":{"access_token":"secret-a"}},{"errorcode":-1302},{"data":{"access_token":"secret-b"}},{"errorcode":0,"tables":[],"access_token":"secret-b","echo":"synthetic-refresh"})
         r=c.invoke("ifind_real_time_quotation",{"body":{"codes":"600839.SH","indicators":"latest"}})
