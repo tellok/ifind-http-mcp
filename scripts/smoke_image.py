@@ -11,6 +11,9 @@ from urllib.parse import quote
 
 image = sys.argv[1]
 root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root))
+from scripts.bundle_skill import verify_skill_http_tools
+
 version = (root / "VERSION").read_text().strip()
 catalog = json.loads((root / "catalog.json").read_text())
 routes = set(catalog["routes"])
@@ -70,6 +73,8 @@ assert not replies[8]["isError"]
 assert replies[8]["content"][0]["text"] == reference_text
 
 tools = {tool["name"]: tool for tool in replies[2]["tools"]}
+helpers = verify_skill_http_tools(bundle, tools)
+print(f"Verified {len(helpers)} official Skill auxiliary endpoints: {', '.join(helpers)}")
 for tool in tools.values():
     assert tool["inputSchema"]["type"] == "object"
     assert tool["outputSchema"]["type"] == "object"

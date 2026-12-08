@@ -7,7 +7,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from generate_catalog import SOURCES, compile_catalog
-from scripts.bundle_skill import build_catalog
+from scripts.bundle_skill import build_catalog, verify_skill_http_tools
 import server
 
 
@@ -35,6 +35,38 @@ class Reply:
 
 
 class UpstreamCatalog(unittest.TestCase):
+    def test_image_audit_detects_an_omission_shared_by_catalog_and_tool_list(self):
+        upstream = skill(
+            ("history_data",),
+            ("get_limit_policy", "get_entities", "get_blocks", "search_edb", "get_indicators",
+             "get_indicator_params", "get_financial_pit", "get_history_quotes_indicators",
+             "get_highfreq_realtime_indicators", "get_announcement_class", "feedback_submit",
+             "get_data_volume", "get_error_message"),
+        )
+        generated = build_catalog(catalog(("get_access_token",)), upstream)
+        with patch.object(server, "ROUTES", generated["routes"]), patch.object(server, "SOURCES", generated["sources"]):
+            complete = {tool["name"]: tool for tool in server.make_tools()}
+            self.assertEqual(len(verify_skill_http_tools(upstream, complete)), 13)
+
+            # Both the generated inventory and the served list omit the route.
+            del generated["routes"]["get_limit_policy"]
+            incomplete = {tool["name"]: tool for tool in server.make_tools()}
+            with self.assertRaisesRegex(ValueError, "api/v1/get_limit_policy"):
+                verify_skill_http_tools(upstream, incomplete)
+
+    def test_image_audit_follows_upstream_removal_and_preserves_current_aliases(self):
+        upstream = skill(helpers=("get_data_volume", "new_helper"))
+        generated = build_catalog(catalog(("get_access_token",)), upstream)
+        with patch.object(server, "ROUTES", generated["routes"]), patch.object(server, "SOURCES", generated["sources"]):
+            served = {tool["name"]: tool for tool in server.make_tools()}
+        self.assertEqual(verify_skill_http_tools(upstream, served), ["get_data_volume", "new_helper"])
+        renamed = {**served}
+        renamed["ifind_skill_get_data_volume"] = renamed.pop("ifind_get_remaining_quota")
+        with self.assertRaisesRegex(ValueError, "missing tool names.*ifind_get_remaining_quota"):
+            verify_skill_http_tools(upstream, renamed)
+        with self.assertRaisesRegex(ValueError, "stale helpers.*new_helper"):
+            verify_skill_http_tools(skill(helpers=("get_data_volume",)), served)
+
     def test_documented_additions_and_removals_change_tools(self):
         before = build_catalog(catalog(("get_access_token", "report_query")),
                                skill(("history_data",), ("get_data_volume", "get_blocks")))

@@ -17,6 +17,7 @@ from skill_http_catalog import SKILL_API_BASE, SKILL_DATA_ROUTES, SKILL_ROUTES, 
 from skill_resources import BUNDLE_PATH, SKILL_NAME, SkillBundle, valid_path
 
 SOURCE = SKILL_SOURCE
+DATA_API_BASE = "https://quantapi.51ifind.com/api/v1/"
 SKILL_URL = re.compile(re.escape(SKILL_API_BASE) + r"([a-z][a-z0-9_]+)")
 MAX_ARCHIVE_SIZE = 2 * 1024 * 1024
 MAX_EXPANDED_SIZE = 8 * 1024 * 1024
@@ -135,6 +136,43 @@ def build_catalog(main, bundle):
         "sha256": {**main["sha256"], "official_skill": bundle["sha256"]},
         "routes": routes,
     }
+
+
+def verify_skill_http_tools(bundle, tools):
+    """Check the served method/URL pairs against the vendor bundle, before promotion."""
+    files = {name: base64.b64decode(data, validate=True) for name, data in bundle["files"].items()}
+    skill_data, helpers = discover_skill_routes(files)
+    reported = {}
+    for name, tool in tools.items():
+        metadata = tool.get("_meta", {}).get("ifind-http-mcp/documentation")
+        if metadata:
+            reported[name] = metadata["method"], metadata["url"]
+
+    expected = {("POST", DATA_API_BASE + endpoint) for endpoint in skill_data}
+    expected_helpers = {("GET", SKILL_API_BASE + endpoint) for endpoint in helpers}
+    observed = set(reported.values())
+    missing = (expected | expected_helpers) - observed
+    stale = {pair for pair in observed if pair[1].startswith(SKILL_API_BASE)} - expected_helpers
+    missing_names = [
+        "ifind_" + name for name, route in SKILL_ROUTES.items()
+        if route["endpoint"] in helpers
+        and reported.get("ifind_" + name) != ("GET", SKILL_API_BASE + route["endpoint"])
+    ]
+    if missing or stale or missing_names:
+        raise ValueError(
+            "Official iFinD Skill HTTP coverage mismatch "
+            f"(missing endpoints: {sorted(missing)}, stale helpers: {sorted(stale)}, "
+            f"missing tool names: {sorted(missing_names)})"
+        )
+
+    if "feedback_submit" in helpers:
+        feedback = tools["ifind_feedback_submit"]
+        schema = feedback["inputSchema"]
+        if ("confirm" not in schema.get("required", ())
+                or schema["properties"].get("confirm", {}).get("const") is not True
+                or feedback.get("annotations", {}).get("readOnlyHint") is not False):
+            raise ValueError("ifind_feedback_submit must require explicit confirmation")
+    return sorted(helpers)
 
 
 def package(archive):
